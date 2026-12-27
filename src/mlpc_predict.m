@@ -15,7 +15,12 @@ T=full(X*m.C);
 common=mlpc_contract(T,repmat(m.B(end,:),n,1),r)*m.A';
 ids=zeros(n,k); weights=zeros(n,k); med=zeros(n,s);
 if ~strcmp(m.opt.mode,'global') && any(any(m.B(1:end-1,:)))
-    search=normalize_rows(m.neighbors); query=normalize_rows(NX);
+    if isfield(m,'weberCache')
+        search=m.weberCache.centers;G=m.weberCache.gram;
+    else
+        [search,G]=mlpc_weber_geometry(m);
+    end
+    query=normalize_rows(NX);
     for start=1:512:n
         I=start:min(start+511,n);
         sim=full(query(I,:)*search');
@@ -24,28 +29,6 @@ if ~strcmp(m.opt.mode,'global') && any(any(m.B(1:end-1,:)))
             weights(I,j)=max(0,v); ids(I,j)=u;
             sim(sub2ind(size(sim),(1:numel(I))',u))=-inf;
         end
-    end
-    F=reshape(m.C,m.d*r,s);
-    if issparse(m.C)
-        % Blockwise Gram avoids an unsupported 3-D sparse reshape.
-        G=zeros(s); AtA=m.A'*m.A;
-        for j=1:s
-            % Dense BLAS on occupied rows avoids a large sparse-by-dense
-            % product. Limit the size of the temporary block and keep
-            % extremely sparse channels on the sparse path.
-            if m.d*r>=1e5 && m.d*r<=8e6 && nnz(F(:,j))>m.d*r/100
-                Cj=m.C(:,(j-1)*r+(1:r));
-                rows=any(Cj,2); V=zeros(m.d,r);
-                V(rows,:)=full(Cj(rows,:))*AtA;
-            else
-                V=reshape(F(:,j),m.d,r)*AtA;
-            end
-            G(:,j)=F'*V(:);
-        end
-    else
-        R=reshape(permute(reshape(m.C,m.d,r,s),[1,3,2]),m.d*s,r);
-        U=R*(m.A'*m.A);
-        G=F'*reshape(permute(reshape(U,m.d,s,r),[1,3,2]),m.d*r,s);
     end
     med=weber(m.B,ids,weights,(G+G')/2);
 end
