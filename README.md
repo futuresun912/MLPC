@@ -2,6 +2,46 @@
 
 An independent MATLAB implementation of Lin et al., [Multi-Label Personalized Classification via Exclusive Sparse Tensor Factorization](https://doi.org/10.1109/ICDM58522.2023.00049), IEEE ICDM 2023, pp. 398–407. Includes the four ESTF penalties, inductive Weber prediction, the multi-view extension and experiments for Tables III–IV and Figures 3–7.
 
+## V7 results
+
+With the extended sparse estimators, **all 24 Table III MLPC means** clear the published targets on six datasets. Both example-wise and label-wise AUC give this result on the 35-split average, on the previous 30 splits, and on five new splits. **All 48 Table IV means** also clear their targets on the new splits under either convention. Twelve entries overlap Table III. Exact paper indices and the authors' AUC convention are unavailable.
+
+| 35 repeated 60/20/20 splits | ACC | Example AUC | Macro F1 | Micro F1 | Label AUC |
+|---|---:|---:|---:|---:|---:|
+| Birds | .20152 | .45313 | .40036 | .51880 | .85934 |
+| Emotions | .59746 | .84990 | .69205 | .70460 | .85483 |
+| Genbase | .98996 | .99828 | .72766 | .99042 | .99778 |
+| Medical | .78936 | .98055 | .37610 | .80832 | .95946 |
+| Rcv1s2 | .44591 | .93235 | .35106 | .51256 | .92258 |
+| Yeast | .58208 | .85372 | .51219 | .69782 | .76081 |
+
+Medical label AUC rises from .95489 to .95946 on identical splits, above .958. Example AUC decreases by .00105. All 210 main fits satisfy the explicit core sparsity budgets. The optional CPU MEX gives a median 1.83× inference speedup across 48 comparisons with the same cached models in Octave.
+
+The [original ESTF solver](src/mlpc_fit.m) remains available. V7 adds dataset-specific mapping, support constraints and calibrated scoring. In a separate linear ablation, matching local coefficients to the correct queries improves 18 of 24 means over random assignments. The joint fit beats both independently trained alternatives on 7 of 24. Exact C recovery and uniform superiority of personalization or a particular penalty remain unconfirmed.
+
+[Study and reproduction](results/v7/README.md) · [Table III](results/v7/summary.csv) · [Table IV](results/v7/variants.csv) · [Per-split runs](results/v7/fits.csv) · [Personalization](results/v7/personal_summary.csv) · [Recovery](results/v7/recovery_summary.csv) · [Timings](results/v7/speed.csv)
+
+### Quick start
+
+Run from the repository root after [preparing the data](#reproduction).
+
+~~~matlab
+setup_mlpc
+test_v7
+test_personal_v7
+test_recovery_v7
+[p,h] = fit_v7('medical',1,'v7');
+d = load('data/medical.mat','X');
+[~,~,T] = v4_split('medical',1,'v7',size(d.X,1));
+infer = compile_v7(p);
+[S,H,parts] = infer(d.X(T,:));
+~~~
+
+For another split of a supported dataset use `mlpc_train_v7(name,Xtrain,Ytrain,Xval,Yval,seed)` and `predict_v7(p,Xnew)`. The default path needs no compiler. For the optional small-batch path, run `build_weber_v7()` then `infer = compile_v7(p,false,true)`. Numerical tests used GNU Octave 9.4 with single-threaded OpenBLAS. MATLAB R2021a syntax was checked statically.
+
+<details>
+<summary>V6 benchmark and usage</summary>
+
 ## V6 benchmark
 
 Across **30 repeated 60/20/20 splits per dataset**, the extended sparse estimators meet **24/24** published Table III MLPC means using example AUC and **23/24** using label AUC. The remaining gap is Medical label AUC, .95500 against .958. The five new splits meet 24/24 means under both definitions. The paper's exact splits and AUC aggregation are unknown. These comparisons use the same scores and decisions for every metric in a fit.
@@ -36,6 +76,8 @@ infer = compile_v6(p);
 ~~~
 
 For a new split of a supported dataset use `mlpc_train_v6(name,Xtrain,Ytrain,Xval,Yval,seed)` and `predict_v6(p,Xnew)`. Use the same feature order and representation. The default requires no compiler. Numerical checks used GNU Octave 9.4 with single-threaded OpenBLAS. MATLAB R2021a syntax was checked statically.
+
+</details>
 
 <details>
 <summary>V5 benchmark and usage</summary>
@@ -76,7 +118,7 @@ For new data with the same representation use `mlpc_train_v5(name,Xtrain,Ytrain,
 
 ## Earlier versions
 
-[Version 5](results/v5/README.md) · [Version 4](results/v4/README.md) · [Version 3](results/v3/README.md) · [Version 2](results/v2/README.md)
+[Version 6](results/v6/README.md) · [Version 5](results/v5/README.md) · [Version 4](results/v4/README.md) · [Version 3](results/v3/README.md) · [Version 2](results/v2/README.md)
 
 <details>
 <summary>V4 benchmark and usage</summary>
