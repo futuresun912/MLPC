@@ -2,6 +2,48 @@
 
 An independent MATLAB implementation of Lin et al., [Multi-Label Personalized Classification via Exclusive Sparse Tensor Factorization](https://doi.org/10.1109/ICDM58522.2023.00049), IEEE ICDM 2023, pp. 398–407. Includes the four ESTF penalties, inductive Weber prediction, the multi-view extension and experiments for Tables III–IV and Figures 3–7.
 
+## V8 results
+
+On six datasets the **frozen V7 benchmark models** reach **24/24** Table III MLPC means across 40 repeated holdouts. Table IV reaches **48/48** of its own means on ten holdouts. Both counts hold for either AUC definition. On the latest five splits alone, Yeast label AUC falls short (.75612 vs .758). The paper's exact indices and AUC convention are unknown.
+
+| 40 repeated 60/20/20 splits | ACC | Example AUC | Macro F1 | Micro F1 | Label AUC |
+|---|---:|---:|---:|---:|---:|
+| Birds | 0.20038 | 0.45142 | 0.39911 | 0.51788 | 0.85856 |
+| Emotions | 0.59577 | 0.84877 | 0.69128 | 0.70292 | 0.85412 |
+| Genbase | 0.98963 | 0.99821 | 0.73080 | 0.99005 | 0.99798 |
+| Medical | 0.78786 | 0.98082 | 0.37825 | 0.80690 | 0.96128 |
+| Rcv1s2 | 0.44542 | 0.93211 | 0.35136 | 0.51237 | 0.92215 |
+| Yeast | 0.58135 | 0.85345 | 0.51147 | 0.69729 | 0.76023 |
+
+V8 adds separate tests of the method. The linear joint model with neighbor transfer improves over its previous version on 16 of 24 with example AUC and 16 of 24 with label AUC. It beats both separately fitted components on 9 of 24 with example AUC and 13 of 24 with label AUC. C support F1 on 120 paired synthetic cases rises from .45464 to .47182. The unmasked (2,2) penalty induces exact zeros but has no consistent predictive advantage. The [full study](results/v8/README.md) includes limitations and per-split evidence. These diagnostics are excluded from the benchmark scores above.
+
+### Quick start
+
+Run `setup_mlpc` at the repository root. [Prepare the data](#reproduction) to use the benchmark example.
+
+~~~matlab
+setup_mlpc
+test_personal_v8
+test_penalty_v8
+test_recovery_v8
+test_prox_v8
+[p,h] = fit_v7('medical',1,'v8');
+d = load('data/medical.mat','X','Y');
+[I,J,T] = v4_split('medical',1,'v8',size(d.X,1));
+[S,H] = predict_v7(p,d.X(T,:));
+% Separate linear estimator with transfer-aware training
+opt = struct('transfer',.35,'mode','joint','seed',17);
+[q,trace] = mlpc_personal_v8(d.X(I,:),d.Y(I,:),d.X(J,:),d.Y(J,:),opt);
+[Slinear,Hlinear] = mlpc_infer(q,d.X(T,:));
+~~~
+
+The default path needs no compiler. For optional CPU training acceleration run `build_prox_v8()` and set `opt.fastProx=true` before fitting. For cached V7 inference see [the V7 instructions](results/v7/README.md). Numerical checks use Octave 9.4. MATLAB syntax was checked statically.
+
+[Table III](results/v8/summary.csv) · [Table IV](results/v8/variants.csv) · [Personalization](results/v8/personal_summary.csv) · [Penalties](results/v8/penalty_summary.csv) · [Recovery](results/v8/recovery_summary.csv) · [Training time](results/v8/train_speed.csv)
+
+<details>
+<summary>V7 benchmark and usage</summary>
+
 ## V7 results
 
 With the extended sparse estimators, **all 24 Table III MLPC means** clear the published targets on six datasets. Both example-wise and label-wise AUC give this result on the 35-split average, on the previous 30 splits, and on five new splits. **All 48 Table IV means** also clear their targets on the new splits under either convention. Twelve entries overlap Table III. Exact paper indices and the authors' AUC convention are unavailable.
@@ -38,6 +80,8 @@ infer = compile_v7(p);
 ~~~
 
 For another split of a supported dataset use `mlpc_train_v7(name,Xtrain,Ytrain,Xval,Yval,seed)` and `predict_v7(p,Xnew)`. The default path needs no compiler. For the optional small-batch path, run `build_weber_v7()` then `infer = compile_v7(p,false,true)`. Numerical tests used GNU Octave 9.4 with single-threaded OpenBLAS. MATLAB R2021a syntax was checked statically.
+
+</details>
 
 <details>
 <summary>V6 benchmark and usage</summary>
