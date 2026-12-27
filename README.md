@@ -2,6 +2,100 @@
 
 An independent MATLAB implementation of Lin et al., [Multi-Label Personalized Classification via Exclusive Sparse Tensor Factorization](https://doi.org/10.1109/ICDM58522.2023.00049), IEEE ICDM 2023, pp. 398–407. Includes the four ESTF penalties, inductive Weber prediction, the multi-view extension and experiments for Tables III–IV and Figures 3–7.
 
+## V10 results
+
+The extended classifiers reach all **24 Table III means on 50 repeated holdouts** and all **48 Table IV means on 20 holdouts** with either AUC convention. On five new splits alone they reach 24/24 with example AUC and 23/24 with label AUC. Medical label AUC is .957331 against .958. The paper's split indices and exact AUC convention are unavailable. These extensions include feature maps, explicit support budgets and auxiliary scores.
+
+A separate **80% refit** freezes the original validation choices, then fits on training plus validation rows. It improves all 30 metric means on the five new splits, counting both AUC conventions. It reaches 24/24 by either convention, with no changes to the test sets. The minimum fractions of exact zeros within active A/B/C rows are 75.00%, 70.00% and 79.997%. These are core measurements only.
+
+| 80% refit, five splits | ACC | Example AUC | Macro F1 | Micro F1 | Label AUC |
+|---|---:|---:|---:|---:|---:|
+| Birds | 0.225880 | 0.472790 | 0.445701 | 0.568071 | 0.882707 |
+| Emotions | 0.627311 | 0.872129 | 0.714189 | 0.725780 | 0.872244 |
+| Genbase | 0.988258 | 0.997318 | 0.739614 | 0.989391 | 0.998290 |
+| Medical | 0.786888 | 0.981607 | 0.404647 | 0.803508 | 0.960013 |
+| RCV1-s2 | 0.452281 | 0.935780 | 0.379360 | 0.520248 | 0.931655 |
+| Yeast | 0.599205 | 0.861957 | 0.521963 | 0.712477 | 0.774368 |
+
+The **unmasked linear ESTF** reaches 24/24 or 21/24 on the new splits. A controlled study starting from dense cores retains every group in 30/30 (2,2) fits and meets all three engineering sparsity targets in 29/30 at matched initial cost. Joint predictions improve squared score error against pooled codes on 29/30 matched fits. Consistent predictive dominance and exact latent support recovery remain unestablished.
+
+[Reproduction and evidence](results/v10/README.md) · [Table III](results/v10/summary.csv) · [Table IV](results/v10/variants.csv) · [Linear ESTF](results/v10/linear_summary.csv) · [Refits and multi-view](results/v10/extensions_summary.csv) · [Personalization](results/v10/joint_summary.csv) · [Penalties](results/v10/penalty_summary.csv) · [Recovery](results/v10/recovery_summary.csv)
+
+### Quick start
+
+Run at the repository root. Smoke tests and the public audit require no datasets. For the refit example, follow [data preparation](#reproduction).
+
+~~~matlab
+setup_mlpc
+run_v10(fullfile('rerun','v10'),'smoke')
+d=load('data/medical.mat','X','Y');
+[I,J,T]=v4_split('medical',1,'v10',size(d.X,1));
+p=fit_v7('medical',1,'v10');
+[S,H]=predict_v7(p,d.X(T,:));
+q=refit_v10('medical',d.X([I;J],:),d.Y([I;J],:),p,17);
+[S80,H80]=predict_v7(q,d.X(T,:));
+~~~
+
+~~~sh
+python tools/audit_v10.py
+~~~
+
+For all stages use `setup_mlpc; run_v10()` and then `python tools/audit_v10.py --raw rerun/v10`. Testing used GNU Octave 9.4 with one BLAS thread and MATLAB R2021a static checks. The [two-view code](multiview/README.md) reduced CPU time on Yeast by median factors of 2.26 for training and 9.70 for prediction in eight paired comparisons.
+
+<details>
+<summary>V9 results and usage</summary>
+
+## V9 results
+
+The **unmasked linear ESTF** reaches all **24/24 Table III means** using example AUC in each of two five-split blocks. Label AUC gives **21/24** in both. Genbase, Medical and Yeast remain below their AUC targets. Across 60 fits the minimum within-active-row zero fractions for A, B and C are **78.57%, 72.66% and 83.70%**. These are measurements on fitted cores. RCV1-s2 uses training-only selection of 1,536 features for C.
+
+The **extended V7 pipeline** uses explicit core constraints, dataset-specific representations and additional score terms. It reaches **24/24** Table III means over 45 holdouts and **48/48** Table IV means over 15 holdouts under either AUC definition. The new five alone reach 24/24 or 23/24 on Table III. Yeast label AUC is .75632 against .758. A separate 80% development refit raises it to .76792 on those splits. The paper's original indices and AUC convention remain unknown.
+
+| Extended model, 45 splits | ACC | Example AUC | Macro F1 | Micro F1 | Label AUC |
+|---|---:|---:|---:|---:|---:|
+| birds | 0.20177 | 0.45124 | 0.40338 | 0.51896 | 0.86073 |
+| emotions | 0.59902 | 0.85035 | 0.69399 | 0.70557 | 0.85557 |
+| genbase | 0.98937 | 0.99825 | 0.72687 | 0.98984 | 0.99801 |
+| medical | 0.78895 | 0.98047 | 0.37835 | 0.80763 | 0.96103 |
+| rcv1s2 | 0.44597 | 0.93255 | 0.35131 | 0.51281 | 0.92240 |
+| yeast | 0.58224 | 0.85377 | 0.51156 | 0.69803 | 0.75979 |
+
+[Study, commands and limitations](results/v9/README.md) · [Unmasked linear](results/v9/linear_summary.csv) · [Table III](results/v9/summary.csv) · [Table IV](results/v9/variants.csv) · [Yeast refits](results/v9/yeast_summary.csv) · [Personalization](results/v9/personal_summary.csv) · [Recovery](results/v9/recovery_summary.csv)
+
+### Quick start
+
+Run from the repository root. See [data preparation](#reproduction) for the full experiments. The smoke tests use synthetic inputs. The published summaries can be checked with Python, NumPy and SciPy.
+
+~~~matlab
+setup_mlpc
+run_v9(fullfile('rerun','v9'),'smoke')
+d=load('data/medical.mat','X','Y');
+[I,J,T]=v4_split('medical',1,'v9',size(d.X,1));
+% Unmasked linear (2,2) ESTF
+[p,h]=mlpc_linear_v9(d.X(I,:),d.Y(I,:),d.X(J,:),d.Y(J,:),17);
+[S,H]=mlpc_infer(p,d.X(T,:));
+% Optional projected model with transfer training and validation shrinkage
+[q,trace]=mlpc_personal_v9(d.X(I,:),d.Y(I,:),d.X(J,:),d.Y(J,:));
+infer=compile_personal_v9(q,false);
+[Sc,Hc]=infer(d.X(T,:));
+% Extended benchmark
+model=fit_v7('medical',1,'v9');
+[Sb,Hb]=predict_v7(model,d.X(T,:));
+~~~
+
+~~~sh
+python tools/audit_v9.py
+~~~
+
+For the full run use `setup_mlpc; run_v9()` followed by `python tools/audit_v9.py --raw rerun/v9`. Optional inference acceleration uses `build_weber_v7(); infer=compile_personal_v9(q,true);`. The prepacked RCV1-s2 benchmark improved single-query CPU time by a median factor of 5.23 and full-batch time by 1.40, excluding the one-time packing cost. Timings depend on system load and batch size.
+
+No consistent superiority of the joint estimator or (2,2) penalty was found. Exact latent support recovery remains unresolved. Validation used GNU Octave 9.4. MATLAB compatibility was checked statically.
+
+</details>
+
+<details>
+<summary>V8 results and usage</summary>
+
 ## V8 results
 
 On six datasets the **frozen V7 benchmark models** reach **24/24** Table III MLPC means across 40 repeated holdouts. Table IV reaches **48/48** of its own means on ten holdouts. Both counts hold for either AUC definition. On the latest five splits alone, Yeast label AUC falls short (.75612 vs .758). The paper's exact indices and AUC convention are unknown.
@@ -40,6 +134,8 @@ opt = struct('transfer',.35,'mode','joint','seed',17);
 The default path needs no compiler. For optional CPU training acceleration run `build_prox_v8()` and set `opt.fastProx=true` before fitting. For cached V7 inference see [the V7 instructions](results/v7/README.md). Numerical checks use Octave 9.4. MATLAB syntax was checked statically.
 
 [Table III](results/v8/summary.csv) · [Table IV](results/v8/variants.csv) · [Personalization](results/v8/personal_summary.csv) · [Penalties](results/v8/penalty_summary.csv) · [Recovery](results/v8/recovery_summary.csv) · [Training time](results/v8/train_speed.csv)
+
+</details>
 
 <details>
 <summary>V7 benchmark and usage</summary>
