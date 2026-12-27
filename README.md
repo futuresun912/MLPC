@@ -1,0 +1,107 @@
+# MLPC · Multi-Label Personalized Classification
+
+An independent MATLAB implementation of Lin et al., [Multi-Label Personalized Classification via Exclusive Sparse Tensor Factorization](https://doi.org/10.1109/ICDM58522.2023.00049), IEEE ICDM 2023, pp. 398–407. Includes the four ESTF penalties, inductive Weber prediction, the multi-view extension and experiments for Tables III–IV and Figures 3–7.
+
+The single-view linear model cleared the 24 published MLPC means on five new random splits under an **example-wise AUC** convention. Substituting macro label AUC gives **20/24**. The paper gives no split indices or precise AUC aggregation rule. Treat these as numerical comparisons across protocols. Several stronger claims have only partial support. See [evidence and limitations](#what-the-experiments-support).
+
+## Start here
+
+Run from the repository root. The demo and tests need no dataset downloads, Python or additional MATLAB toolboxes. Tested with GNU Octave 9.4.0 and OpenBLAS on CPU. MATLAB R2021a syntax was checked statically. No native MATLAB execution was available.
+
+```matlab
+setup_mlpc
+test_mlpc
+[pipeline, metrics] = demo_mlpc();
+```
+
+For your own matrices, each row represents one sample. X is real-valued and Y is a binary matrix with one column per label. Use a separate validation set for calibration.
+
+```matlab
+setup_mlpc
+options = struct('r1',size(Ytrain,2),'r2',10,'lambda1',.01,'lambda2',.1);
+[pipeline, history, validation] = mlpc_train(Xtrain,Ytrain,Xval,Yval,options);
+[scores, decisions, parts] = mlpc_infer(pipeline,Xtest);
+metrics = mlpc_metrics(Ytest,scores,decisions);
+[selectors, raw, penalties] = mlpc_selectors(pipeline.model);
+```
+
+Use `parts.globalScores` and `parts.local` for the shared and personalized predictions. The low-level `mlpc_fit` and `mlpc_predict` take already prepared matrices. For MLC-toolbox data arranged as labels by samples, transpose the label matrix once and convert ±1 targets to 0/1. The scores are regression outputs, not calibrated probabilities.
+
+## Reproduction
+
+1. Prepare the [MULAN datasets](https://mulan.sourceforge.net/datasets-mlc.html). Raw data and per-example predictions stay out of Git. A private distribution containing the MAT files can skip download and use the verification command only. Data remain subject to the source terms.
+2. Run `setup_mlpc` and select an experiment below. The saved split permutations in `protocol/` provide a common row order in MATLAB and Octave.
+3. Recompute aggregate metrics and verify held-out predictions. The independent audit reads the original labels, model decisions, unthresholded scores, rule, objective sequence and validation logs.
+
+```bash
+python -m pip install numpy scipy libarchive-c
+python tools/prepare_data.py
+python tools/prepare_data.py --verify-only
+```
+
+RAR extraction requires a system libarchive with RAR support. Use `--archive-dir PATH` for local RARs or `--arff-dir PATH` for a directory of original ARFF files. See [data manifest](tools/data_manifest.json) for archive and matrix SHA-256 values and the exact union order for Birds.
+
+```matlab
+setup_mlpc
+% Refit just one previously selected linear model and return a reusable pipeline.
+[pipeline,h,metrics] = refit_split('emotions',1,'linear');
+% Repeat the whole candidate search on one dataset, writing separate files.
+run_experiments('birds','scratch_run/main',1:5)
+% Or run all six benchmarks, controls, convergence and synthetic diagnostics.
+reproduce('rerun')
+```
+
+```bash
+python tools/summarize.py rerun
+python tools/audit_predictions.py --directory rerun/main
+```
+
+To inspect shipped aggregate results use `python tools/summarize.py`. In a distribution with saved predictions run `python tools/audit_predictions.py` and optionally `test_refit` in the same numerical environment. The latter retrains split 1 on all six datasets. Floating-point differences in SVD bases, BLAS and random initialization can change a nonconvex fit across platforms.
+
+## Linear benchmark
+
+Five test means and sample standard deviations. One model and one threshold rule per split cover all four metrics. The alternative label-wise AUC is shown separately.
+
+| Dataset | ACC | Example AUC | Macro F1 | Micro F1 | Label AUC |
+|---|---:|---:|---:|---:|---:|
+| Birds | .1818 ± .0299 | .4418 ± .0255 | .3815 ± .0366 | .4754 ± .0498 | .8292 |
+| Emotions | .5461 ± .0225 | .8243 ± .0213 | .6514 ± .0256 | .6580 ± .0230 | .8265 |
+| Genbase | .9934 ± .0049 | .9970 ± .0021 | .7158 ± .0428 | .9940 ± .0048 | .9807 |
+| Medical | .7895 ± .0216 | .9731 ± .0082 | .3874 ± .0132 | .8088 ± .0175 | .8996 |
+| Rcv1s2 | .4424 ± .0113 | .9159 ± .0033 | .3098 ± .0104 | .4958 ± .0084 | .8713 |
+| Yeast | .5318 ± .0197 | .8060 ± .0080 | .4678 ± .0222 | .6494 ± .0183 | .6827 |
+
+[All split results](results/all_splits.csv) · [Means, paper values and deltas](results/metrics.csv) · [Experimental protocol](protocol/README.md) · [Multi-view code](multiview/README.md)
+
+Each split uses 60% train / 20% validation / 20% test. Model initialization and preprocessing use the training rows. Validation selects parameters and decision rules without refitting. Results use five fixed permutations, a short candidate list, ridge warm starts and explicit iteration budgets. Every linear winner reached its iteration cap. Table III used a grid and a cap of 1000. The original baseline methods were not rerun. The smallest gain is Genbase AUC at about +.0020. No statistical superiority is inferred from differences in rounded published means.
+
+## Method and efficiency
+
+The effective label, sample and feature factors are `A` (L × r1), `B` ((N+1) × r2) and `C` (D × r1r2). The last sample row holds the global vector. Reshaping the i-th row of XC in column-major order gives the r1 × r2 matrix Mᵢ. The predicted training column is A Mᵢ (Bᵢ + Bₙ₊₁)ᵀ. Computing XC together and contracting the sample coefficients avoids an L × D × (N+1) tensor and all Kronecker design matrices. A sparse multiply costs O(nnz(X) r1 r2). The remaining forward work costs O(N r1 r2 + N L r1).
+
+The solver minimizes Eq. 14 after eliminating the auxiliary selectors analytically. Each group pays ‖z‖ₛᵖ with s = pq/(p+q). Groups are label rows, sample rows including the global row, and feature slices. The weights are λ₂, λ₂ and λ₁, respectively. When p=q=2 the algorithm uses the exact row-wise proximal operator of squared ℓ₁. The other three cases use fixed-selector majorization. Their zero coordinates can stay locked. Backtracking accepts nonincreasing block objectives. A product-preserving rescaling balances homogeneous penalties. The optimizer is nonconvex and can converge to different solutions from different starts.
+
+For a new sample, five neighbors are ranked by cosine similarity. Negative weights are clipped and no positive mass gives the global prediction. The modified Weiszfeld solver uses the Gram matrix induced by the full coefficient matrices, preserving their Frobenius geometry in r2 dimensions. The implementation retains training features for neighbor search. Core parameter ratios exclude these features and working memory.
+
+## What the experiments support
+
+- **Integration.** [Matched controls](results/ablations.csv) retrain global-only, local-only, joint, squared Frobenius and three alternative p,q variants on Birds, Emotions and Genbase. Joint beats global in 12/12 and local in 9/12 mean comparisons. The exceptions are Birds AUC and Micro F1, and Genbase AUC. At p=q=2 the method is strictly best in five and tied best in three of the 12 variant comparisons.
+- **Personalization.** [Long-run diagnostics](results/diagnostics.csv) permute only the training-local coefficients 20 times per split. The original pairing improves mean example AUC against the shuffled version on Birds and Emotions. The effect is negligible on Genbase. Removing the local term after fitting sometimes improves AUC. This intervention differs from retraining a global-only model.
+- **Sparsity.** [Emotions sweep](results/sparsity.csv) fixes r1=4 and r2=30 and varies both penalties from 1e−4 to 1e4. Exact zeros in A reach 75% for the exclusive penalty versus 0% for the squared Frobenius control. Exclusive ACC wins at two strengths, ties at two and loses at five. Sparsity does not guarantee better accuracy. At r1=L the identity warm start already contains zeros.
+- **Synthetic recovery.** [Fig. 3 reconstruction](results/synthetic.csv) gives very small training error but fails to recover all three supports. A [separate continuation experiment](results/continuation.csv) improves some label-side rankings. Feature and sample support remain weak. With 39 observations and 40 features, X has a nullspace. Offsetting local and global sample vectors in opposite directions also preserves fitted values. Exact latent recovery is underdetermined. The unspecified feature slices repeat the illustrated support.
+- **Convergence and cost.** All 15 separate diagnostics with a cap of 1000 met the relative tolerance of 1e−4 in 191–541 iterations. In 15 matched forward evaluations the median per-fit speed ratio was 22.1× against explicitly materializing W and evaluating Eq. 8 in a loop. Maximum relative error was below 6e−16. This microbenchmark does not measure end-to-end acceleration over the authors’ implementation or MTPL.
+- **Sensitivity.** The [171-point Birds sweep](results/sensitivity.csv) uses a single validation split and 30 iterations per point. Its best points differ from Fig. 6. It does not select parameters for the main table.
+- **Multi-view extension.** The tests verify gradients, tensor contractions and Weber distances on small cases. No multi-view real-data performance claim is made.
+
+## Citation
+
+```bibtex
+@inproceedings{lin2023mlpc,
+  author    = {Weijia Lin and Jiankun Wang and Lu Sun and Mineichi Kudo and Keigo Kimura},
+  title     = {Multi-Label Personalized Classification via Exclusive Sparse Tensor Factorization},
+  booktitle = {2023 IEEE International Conference on Data Mining (ICDM)},
+  year      = {2023},
+  pages     = {398--407},
+  doi       = {10.1109/ICDM58522.2023.00049}
+}
+```

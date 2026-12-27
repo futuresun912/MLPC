@@ -1,0 +1,10 @@
+/data/
+/outputs/
+/rerun/
+**/predictions/
+*.asv
+*.tmp
+octave-workspace
+__pycache__/
+.DS_Store
+/scratch_run/
