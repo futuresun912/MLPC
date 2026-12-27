@@ -132,7 +132,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--directory', type=Path, default=a.ROOT/'results/v9')
     parser.add_argument('--summary-only', action='store_true')
-    parser.add_argument('--block', choices=(*BLOCKS,'v10'), help='audit one complete block in isolation')
+    parser.add_argument('--block', choices=(*BLOCKS,'v10','v11'), help='audit one complete block in isolation')
     args = parser.parse_args()
     blocks = (args.block,) if args.block else BLOCKS
     if not args.summary_only:

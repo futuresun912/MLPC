@@ -123,12 +123,12 @@ def collect_yeast(folder):
     a.save(folder/'multiview_fits.csv',multi)
 
 
-def collect_development(folder):
+def collect_development(folder,block='v10'):
     rows=[]
     for ds in a.DATA:
         y=io.loadmat(ROOT/'data'/f'{ds}.mat',variable_names=['Y'])['Y'].astype(bool)
-        for j,perm in enumerate(main.check_splits(ds,'v10'),1):
-            name=f'{ds}_v10_{j}.mat'
+        for j,perm in enumerate(main.check_splits(ds,block),1):
+            name=f'{ds}_{block}_{j}.mat'
             p=io.loadmat(folder/'predictions'/name,simplify_cells=True)
             z=io.loadmat(folder/'development'/name,simplify_cells=True)
             i,v,t=parts(len(y),perm)
@@ -138,13 +138,14 @@ def collect_development(folder):
                 a.check(np.array_equal(z['rule'][key],p['rule'][key]),'frozen rule')
             a.check(np.array_equal(z['H'],a.decide(z['S'],p['rule'])),'decisions')
             ratios=occupancy(z,len(i)+len(v),y.shape[1])
+            timing={} if block=='v10' else dict(fit_cpu_s=z['fitTime'],predict_cpu_s=z['predictTime'])
             rows.append(dict(dataset=ds,split=j,**a.five(a.evaluate(y[t],z['S'],p['rule'])),
-                             **dict(zip('ABC',ratios))))
+                             **dict(zip('ABC',ratios)),**timing))
     a.save(folder/'development_fits.csv',rows)
 
 
 def compare(tag,ds,x,y,refs):
-    a.check(len(x)==len(y) and len(x) in (5,15),'paired coverage')
+    a.check(len(x)==len(y) and len(x) in (5,10,15),'paired coverage')
     out=[]
     for k in a.KEYS:
         u=[float(v[k]) for v in x];v=[float(q[k]) for q in y]

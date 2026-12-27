@@ -1,7 +1,7 @@
 """Evaluate a five-split block of the frozen V7 estimators and pool with earlier blocks.
 
 Generate the 30 main and 60 variant MAT files with run_v7 and run_variants_v7
-on block 'v8' (default), 'v9' or 'v10' (--block v10). Historical records come from the
+on block 'v8' (default), 'v9', 'v10' or 'v11' (--block v10). Historical records come from the
 public per-fit CSVs. Pooled results include all preceding blocks.
 Use --summary-only to recompute both tables without datasets or MAT files.
 """
@@ -25,7 +25,7 @@ else:
 
 ROOT = a.ROOT
 HISTORY = ROOT/'results/v7'
-SEEDS = {'v8': 117000, 'v9': 136000, 'v10': 153000}
+SEEDS = {'v8': 117000, 'v9': 136000, 'v10': 153000, 'v11': 170000}
 SPLITS = range(1, 6)
 RECIPES = dict(birds='local4', emotions='local4', genbase='rank',
                medical='tail7', rcv1s2='sparse', yeast='yeast6')
@@ -68,7 +68,7 @@ def collect(folder, splits, latest='v8'):
         data = io.loadmat(ROOT/'data'/f'{ds}.mat', variable_names=['X', 'Y'])
         x, y = data['X'], data['Y'].astype(bool)
         a.check(len(y) == x.shape[0] == splits[ds].shape[1], 'dataset size')
-        groups = a.feature_groups(x) if ds == 'genbase' and latest in ('v9','v10') else None
+        groups = a.feature_groups(x) if ds == 'genbase' and latest in ('v9','v10','v11') else None
         for j, perm in enumerate(splits[ds], 1):
             path = folder/'predictions'/f'{ds}_{latest}_{j}.mat'
             z = io.loadmat(path, simplify_cells=True)
