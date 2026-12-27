@@ -62,6 +62,16 @@ X=X./max(1e-12,sqrt(sum(X.^2,2)));
 end
 
 function D=l1(A,B,train)
+% Enable the optional local build only when its directory is on the path.
+% Never invoke a same-named file elsewhere on the MATLAB search path.
+if exist('mlpc_yeast_l1_mex','file')==3
+    root=fileparts(fileparts(mfilename('fullpath')));
+    expected=fullfile(root,'rerun','mex',['mlpc_yeast_l1_mex.' mexext]);
+    if strcmp(which('mlpc_yeast_l1_mex'),expected)
+        if train,D=mlpc_yeast_l1_mex(A);else,D=mlpc_yeast_l1_mex(A,B);end
+        return
+    end
+end
 D=zeros(size(A,1),size(B,1));
 for i=1:48:size(A,1)
     ids=i:min(i+47,size(A,1)); b=size(B,1);

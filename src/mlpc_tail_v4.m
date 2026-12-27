@@ -1,4 +1,4 @@
-function [p,h]=mlpc_tail_v4(X,Y,Q,V,seed)
+function [p,h,raw]=mlpc_tail_v4(X,Y,Q,V,seed)
 %MLPC_TAIL_V4 Sparse rank TT with a low-score token association correction.
 % This extension consumes binary term presence, no class or token names.
 % The two TT candidates and validation selection are shared with V3.

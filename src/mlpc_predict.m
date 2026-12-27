@@ -11,7 +11,19 @@ if size(X,2)~=m.d||size(NX,1)~=size(X,1)||size(NX,2)~=size(m.neighbors,2)||...
     error('MLPC:predict','Invalid query shape, neighborhood size or nonfinite features.');
 end
 n=size(X,1); r=size(m.A,2); s=size(m.B,2); k=min(m.n,k);
-T=full(X*m.C);
+if isfield(m,'contraction')
+    plan=m.contraction;
+    if n>=128 && isfield(plan,'rows')
+        T=zeros(n,r*s);
+        for j=1:s
+            T(:,(j-1)*r+(1:r))=X(:,plan.rows{j})*plan.coef{j};
+        end
+    else
+        T=full(plan.transposed*X')';
+    end
+else
+    T=full(X*m.C);
+end
 common=mlpc_contract(T,repmat(m.B(end,:),n,1),r)*m.A';
 ids=zeros(n,k); weights=zeros(n,k); med=zeros(n,s);
 if ~strcmp(m.opt.mode,'global') && any(any(m.B(1:end-1,:)))
@@ -23,14 +35,19 @@ if ~strcmp(m.opt.mode,'global') && any(any(m.B(1:end-1,:)))
     query=normalize_rows(NX);
     for start=1:512:n
         I=start:min(start+511,n);
-        sim=full(query(I,:)*search');
+        if isfield(m,'contraction') && numel(I)<128
+            sim=full(search*query(I,:)')';
+        else
+            sim=full(query(I,:)*search');
+        end
         for j=1:k
             [v,u]=max(sim,[],2);
             weights(I,j)=max(0,v); ids(I,j)=u;
-            sim(sub2ind(size(sim),(1:numel(I))',u))=-inf;
+            if j<k,sim(sub2ind(size(sim),(1:numel(I))',u))=-inf;end
         end
     end
-    med=weber(m.B,ids,weights,(G+G')/2);
+    fixed=isfield(m,'fixedWeber') && m.fixedWeber;
+    med=weber(m.B,ids,weights,(G+G')/2,fixed);
 end
 individual=mlpc_contract(T,med,r)*m.A';
 scores=common+individual;
@@ -44,7 +61,7 @@ function A=normalize_rows(A)
 A=spdiags(1./max(sqrt(full(sum(A.^2,2))),eps),0,size(A,1),size(A,1))*A;
 end
 
-function M=weber(B,ids,w,G)
+function M=weber(B,ids,w,G,fixed)
 % Weiszfeld with the subgradient correction at coincident sites.
 [n,k]=size(ids); s=size(B,2);
 P=reshape(B(ids(:),:),n,k,s);
@@ -73,6 +90,6 @@ for it=1:64
     end
     step(den==0,:)=0;
     M=M+step;
-    if max(abs(step(:)))<=1e-8*max(1,max(abs(M(:)))), break; end
+    if ~fixed && max(abs(step(:)))<=1e-8*max(1,max(abs(M(:)))), break; end
 end
 end
