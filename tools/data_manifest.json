@@ -1,0 +1,105 @@
+[
+  {
+    "name": "birds",
+    "N": 645,
+    "D": 260,
+    "L": 19,
+    "distinct": 133,
+    "positives": 654,
+    "empty_rows": 294,
+    "cardinality": 1.013953488372093,
+    "density": 0.053365973072215425,
+    "source": "https://downloads.sourceforge.net/project/mulan/datasets/birds.rar",
+    "archive_sha256": "0940fadbeb1be8050404f18da8b0f038b62680153c7b3db4f49f372623d032c0",
+    "members": [
+      "birds-train.arff",
+      "birds-test.arff"
+    ],
+    "XY_sha256": "4679f88e8d2986723ec0eb0af4b52773c2d28f83337dfaff6cdc01d69fa8f64a"
+  },
+  {
+    "name": "emotions",
+    "N": 593,
+    "D": 72,
+    "L": 6,
+    "distinct": 27,
+    "positives": 1108,
+    "empty_rows": 0,
+    "cardinality": 1.8684654300168635,
+    "density": 0.31141090500281055,
+    "source": "https://downloads.sourceforge.net/project/mulan/datasets/emotions.rar",
+    "archive_sha256": "0501053829a00b3c368b150b55bbbfcd2ddb153b8eba788021b521e764c4739f",
+    "members": [
+      "emotions.arff"
+    ],
+    "XY_sha256": "1d73a1b0aa71156817ffe08fcf51bf3b0a58f19e81337c3fb437a6a7ff0bfa99"
+  },
+  {
+    "name": "genbase",
+    "N": 662,
+    "D": 1186,
+    "L": 27,
+    "distinct": 32,
+    "positives": 829,
+    "empty_rows": 0,
+    "cardinality": 1.2522658610271904,
+    "density": 0.04638021707508112,
+    "source": "https://downloads.sourceforge.net/project/mulan/datasets/genbase.rar",
+    "archive_sha256": "e325d4a711a18ee486670c385de90a59e757d0d2f53d42bae96abff79e88188e",
+    "members": [
+      "genbase.arff"
+    ],
+    "XY_sha256": "07108e079429243fa39bee67eccedd6a39d5b8fb72b2cb6f530b0e840b8c6ff7"
+  },
+  {
+    "name": "medical",
+    "N": 978,
+    "D": 1449,
+    "L": 45,
+    "distinct": 94,
+    "positives": 1218,
+    "empty_rows": 0,
+    "cardinality": 1.2453987730061349,
+    "density": 0.027675528289025222,
+    "source": "https://downloads.sourceforge.net/project/mulan/datasets/medical.rar",
+    "archive_sha256": "7b773528f58a918dc82c1f71cc30c036949f691fd6c4ad02e836448f511dbfa1",
+    "members": [
+      "medical.arff"
+    ],
+    "XY_sha256": "f28a416281563720b8b84f2ec70fcc6f47604cb035f57f49f060cbcf6340e4bb"
+  },
+  {
+    "name": "rcv1s2",
+    "N": 6000,
+    "D": 47236,
+    "L": 101,
+    "distinct": 954,
+    "positives": 15805,
+    "empty_rows": 0,
+    "cardinality": 2.6341666666666668,
+    "density": 0.02608085808580858,
+    "source": "https://downloads.sourceforge.net/project/mulan/datasets/rcv1subset2.rar",
+    "archive_sha256": "a1a88b1ef7391a133c2c6f705b8e2211b5a8a57a2f6f8ea0d9ba9d4cf0d2a76c",
+    "members": [
+      "rcv1subset2.arff"
+    ],
+    "XY_sha256": "8918af783597f2670171ccc04b93e795664c32bdfa070b811d4d6eee8d95e31f"
+  },
+  {
+    "name": "yeast",
+    "N": 2417,
+    "D": 103,
+    "L": 14,
+    "distinct": 198,
+    "positives": 10241,
+    "empty_rows": 0,
+    "cardinality": 4.237070748862226,
+    "density": 0.30264791063301616,
+    "source": "https://downloads.sourceforge.net/project/mulan/datasets/yeast.rar",
+    "archive_sha256": "d795520e33e4c8e3449359f9d39e20cf194da76c18c423f6f779142e15e6a684",
+    "members": [
+      "yeast.arff"
+    ],
+    "XY_sha256": "110fc7522f92253a1a299d3e2e45e46dc50f6baf58edc18084613437a86cffe4"
+  }
+]
