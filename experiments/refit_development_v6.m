@@ -25,16 +25,23 @@ for key=reshape(names,1,[])
                 q=mlpc_yeast_v6_fit(X,Y,16+j);
                 assert(strcmp(q.recipe,recipe));
             else
-                p=mlpc_tail_v6(data.X(I,:),data.Y(I,:),data.X(J,:),data.Y(J,:),16+j);
+                fit=@mlpc_train_v6;
+                if strcmp(recipe,'tail7'),fit=@mlpc_train_v7;end
+                p=fit(name,data.X(I,:),data.Y(I,:),data.X(J,:),data.Y(J,:),16+j);
                 assert(strcmp(recipe,p.recipe)&&isequal(rule,p.rule));
                 q=mlpc_rank_fit(X,Y,p.options);
                 old=mlpc_tail_v4_terms(q,X,Y);
                 q=mlpc_tail_v5_terms(q,X,Y);
                 q.excess=old.tail;
                 q.recipe=recipe;
+                if strcmp(recipe,'tail7'),q=mlpc_tail_v7_setup(q,X,Y);end
             end
             q.rule=rule;
-            [S,H]=predict_v6(q,data.X(T,:));
+            if strcmp(recipe,'tail7')
+                [S,H]=predict_v7(q,data.X(T,:));
+            else
+                [S,H]=predict_v6(q,data.X(T,:));
+            end
             core={q.model.A,q.model.B,q.model.C};
             occ=cellfun(@(u)full(sum(u~=0,2)),core,'UniformOutput',false);
             widths=cellfun(@(u)size(u,2),core);

@@ -21,7 +21,8 @@ function [rows,patterns] = run_sparse_recovery(csvfile,seeds,layout,stress,order
 % observed inputs, estimated responses, the inactivity budget, sample
 % rank, seed and a handle to the default clustering routine.
 % The optional edge_estimator(X,H,B,cluster) callback may replace the
-% initial C estimate. It receives only training observations and learned
+% initial C estimate. A five-input estimator receives the fitted A as
+% its last argument. It receives only training observations and learned
 % components. The experiment never passes true factors to this callback.
 %
 % Additional assumptions for this experiment, separate from the paper fit:
@@ -155,7 +156,11 @@ if isempty(sample_estimator)
 else
     [B,clusters]=sample_estimator(X,Y,H,nb,s,o.seed,@learn_samples);
 end
-C=edge_estimator(X,H,B,clusters);
+if nargin(edge_estimator)==5
+    C=edge_estimator(X,H,B,clusters,A);
+else
+    C=edge_estimator(X,H,B,clusters);
+end
 o.max_iter=min(o.max_iter,250);
 [m,h]=refine(X,Y,A,B,C,o);
 end

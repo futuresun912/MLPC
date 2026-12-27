@@ -31,11 +31,11 @@ if nargin<4,order_free=true;end
 if nargin<5,layout='figure';end
 if ~isfield(opt,'sweeps'),opt.sweeps=250;end
 if ~isfield(opt,'postfit'),opt.postfit=[];end
-edge=@(X,H,B,cluster)edge_groups(X,H,B,cluster,opt);
+edge=@(X,H,B,cluster,A)edge_groups(X,H,B,cluster,opt,A);
 [rows,patterns]=run_sparse_recovery(csvfile,seeds,layout,stress,order_free,edge,opt.sample,opt.sweeps,opt.postfit);
 end
 
-function C=edge_groups(X,H,B,cluster,opt)
+function C=edge_groups(X,H,B,cluster,opt,A)
 % Each learned sample cluster uses a disjoint set of latent channels.
 % Inside a cluster, independent observations rarely identify individual
 % columns. Allocate extra edges at the GROUP level using relative second
@@ -62,7 +62,11 @@ assert(all(sum(columns,1)<=1),'Expected disjoint sample groups.');
 power(max(power,[],2)<=.01,:)=0;
 power(occupancy<.20)=0;
 if isfield(opt,'allocate') && ~isempty(opt.allocate)
-    count=opt.allocate(power,occupancy,base,columns,budget);
+    if nargin(opt.allocate)==8
+        count=opt.allocate(power,occupancy,base,columns,budget,A,Z,cluster);
+    else
+        count=opt.allocate(power,occupancy,base,columns,budget);
+    end
     assert(isequal(size(count),[r g]) && all(count(:)>=0 & count(:)==fix(count(:))));
     assert(sum(count(:))<=budget && all(all(bsxfun(@le,count,sum(columns,2)'))));
 else

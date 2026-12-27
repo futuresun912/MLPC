@@ -1,8 +1,8 @@
 function [I,J,T]=v4_split(name,split,block,n)
-%V4_SPLIT Read one fixed 60/20/20 permutation. v4 uses PCG64 61001:61005, v5 uses 73001:73005, v6 uses 88001:88005.
+%V4_SPLIT Read one fixed 60/20/20 permutation. v4 uses PCG64 61001:61005, v5 uses 73001:73005, v6 uses 88001:88005, v7 uses 103001:103005.
 root=fileparts(fileparts(mfilename('fullpath')));
 assert(ismember(name,{'birds','emotions','genbase','medical','yeast','rcv1s2'}));
-assert(isscalar(split)&&ismember(split,1:5)&&ismember(block,{'main','extra','fresh','v4','v5','v6'}));
+assert(isscalar(split)&&ismember(split,1:5)&&ismember(block,{'main','extra','fresh','v4','v5','v6','v7'}));
 folder=fullfile(root,'protocol');
 if ~strcmp(block,'main'),folder=fullfile(folder,block);end
 P=dlmread(fullfile(folder,[name '.csv']),',');
