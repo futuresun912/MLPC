@@ -1,4 +1,4 @@
-function [p,h]=mlpc_local_v4(anchor,X,Y,Q,V)
+function [p,h]=mlpc_local_v4(anchor,X,Y,Q,V,fixedGain)
 %MLPC_LOCAL_V4 Fit sparse TT sample channels over a frozen global anchor.
 % Training neighbors exclude the sample itself. Validation selects a
 % single transfer gain with the original global threshold held fixed.
@@ -8,11 +8,18 @@ function [p,h]=mlpc_local_v4(anchor,X,Y,Q,V)
 % Predict with mlpc_local_v4_infer so the same cosine embedding is used.
 % H.log has columns [training smoothing fraction, gain, quality].
 % H.scores(:,:,j) is the validation score matrix of candidate row j.
+% For a development refit only, use Q=[], V=[] and a frozen sixth argument.
 m=anchor.model;n=m.n;r=m.labels;
+refit=nargin==6;
+if refit
+    validateattributes(fixedGain,{'numeric'},{'real','scalar','finite','nonnegative'});
+    if ~isempty(Q)||~isempty(V),error('MLPC:local','Omit validation inputs when refitting.');end
+    Q=X([],:);V=Y([],:);
+end
 if ~strcmp(m.opt.mode,'global')||~ismember(anchor.map,[1 2])||~isempty(anchor.prior)||...
         ~isequal(size(Y),[n r])||size(X,1)~=n||size(X,2)~=anchor.width||...
         issparse(X)~=anchor.features.text||size(Q,2)~=anchor.width||...
-        ~isequal(size(V),[size(Q,1) r])||isempty(V)||any(Y(:)~=0&Y(:)~=1)||...
+        ~isequal(size(V),[size(Q,1) r])||(~refit&&isempty(V))||any(Y(:)~=0&Y(:)~=1)||...
         any(V(:)~=0&V(:)~=1)||r>59||~isreal(X)||~isreal(Q)
     error('MLPC:local','Expected a map 1 or 2 global anchor and aligned data with up to 59 labels.');
 end
@@ -22,9 +29,14 @@ if ~isequal(N,m.neighbors)
 end
 Y=full(double(Y));V=full(double(V));
 F=mlpc_sparse_infer(anchor,X);
-G=mlpc_sparse_infer(anchor,Q);
+if ~refit,G=mlpc_sparse_infer(anchor,Q);end
 p=anchor;p.local_gain=0;p.smooth=0;
-p.quality=quality(p,G,V);
+if refit
+    p.quality=NaN;
+    if fixedGain==0,h=struct('choice',1);return;end
+else
+    p.quality=quality(p,G,V);
+end
 if issparse(X)
     kind='residual'; gains=[.15 .3];
 elseif ~anchor.rule.atleastone
@@ -33,6 +45,12 @@ else
     kind='blend'; gains=[.25 .5];
 end
 [q,h.fit]=local_fit(anchor,N,F,Y,full(Z(1,end)),kind);
+if refit
+    assert(ismember(fixedGain,gains),'Use a previously fitted gain.');
+    p=q;p.local_gain=fixedGain;p.model.B(1:n,:)=fixedGain*p.model.B(1:n,:);
+    h.choice=1+find(gains==fixedGain,1);
+    return
+end
 h.choice=1;h.scores=zeros([size(G),1+numel(gains)]);h.scores(:,:,1)=G;
 h.log=zeros(1+numel(gains),3);h.log(1,:)=[0 0 p.quality];
 B=q.model.B(1:n,:);

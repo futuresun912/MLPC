@@ -1,10 +1,11 @@
-function [scores,parts]=mlpc_predict(m,X,NX,k)
+function [scores,parts,pool]=mlpc_predict(m,X,NX,k)
 %MLPC_PREDICT Inductive scores via the k-neighbor Weber problem, Eq. 7.
 % NX optional features for cosine search. They must match opt.neighbor_x.
 % The local model geometry is Frobenius on L by D coefficients. Negative
 % similarities are clipped to zero. No positive neighbors means global only.
-% Opt in with m.fastWeber=true after build_weber_v7. Small real batches
-% use the optional native loop if available. All others use MATLAB.
+% Opt in with m.fastWeber=true after build_weber_v7. Fixed loops may be tiled.
+% Optional pool scores use the training mean at nonisolated queries only.
+% personalGain scales deviations from that mean, leaving the cores intact.
 if nargin<3||isequal(size(NX),[0 0]), NX=X; end
 if nargin<4, k=5; end
 X=double(X); NX=double(NX);
@@ -53,6 +54,15 @@ if ~strcmp(m.opt.mode,'global') && any(any(m.B(1:end-1,:)))
     med=weber(m.B,ids,weights,(G+G')/2,fixed,native);
 end
 individual=mlpc_contract(T,med,r)*m.A';
+adjust=isfield(m,'personalGain') && m.personalGain~=1;
+if nargout>2||adjust
+    center=bsxfun(@times,double(weights(:,1)>0),mean(m.B(1:end-1,:),1));
+    pool=mlpc_contract(T,center,r)*m.A';
+    if adjust
+        individual=pool+m.personalGain*(individual-pool);
+        med=center+m.personalGain*(med-center);
+    end
+end
 scores=common+individual;
 if nargout>1
     parts=struct('globalScores',common,'local',individual,'Bquery',med,...
@@ -68,11 +78,18 @@ function M=weber(B,ids,w,G,fixed,native)
 % Weiszfeld with the subgradient correction at coincident sites.
 [n,k]=size(ids); s=size(B,2);
 w=bsxfun(@rdivide,w,max(sum(w,2),eps));
-if native && n>0 && n<=128 && k<=16 && s>0 && s<=128 && ...
+if native && n>0 && (n<=128 || fixed) && k<=16 && s>0 && s<=128 && ...
         isa(B,'double') && isa(G,'double') && isreal(B) && isreal(G) && ...
         isreal(w) && exist('mlpc_weber_v7_mex','file')==3
     cutoff=1e-12*max(1,sqrt(norm(G,'fro')));
-    M=mlpc_weber_v7_mex(full(B(ids(:),:)),w,full(G),cutoff,fixed);
+    % The fixed loop has no cross-row reduction. Tile it without changing
+    % adaptive stopping for large batches or the existing MEX interface.
+    M=zeros(n,s);
+    for first=1:128:n
+        I=first:min(first+127,n);
+        u=ids(I,:);
+        M(I,:)=mlpc_weber_v7_mex(full(B(u(:),:)),w(I,:),full(G),cutoff,fixed);
+    end
     return
 end
 P=reshape(B(ids(:),:),n,k,s);
