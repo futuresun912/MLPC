@@ -1,0 +1,12 @@
+function [I,J,T]=v4_split(name,split,block,n)
+%V4_SPLIT Read one fixed 60/20/20 permutation. v4 uses PCG64 61001:61005.
+root=fileparts(fileparts(mfilename('fullpath')));
+assert(ismember(name,{'birds','emotions','genbase','medical','yeast','rcv1s2'}));
+assert(isscalar(split)&&ismember(split,1:5)&&ismember(block,{'main','extra','fresh','v4'}));
+folder=fullfile(root,'protocol');
+if ~strcmp(block,'main'),folder=fullfile(folder,block);end
+P=dlmread(fullfile(folder,[name '.csv']),',');
+assert(isequal(sort(P,1),repmat((1:n)',1,5)));
+a=round(.6*n);b=round(.8*n);
+I=P(1:a,split);J=P(a+1:b,split);T=P(b+1:end,split);
+end

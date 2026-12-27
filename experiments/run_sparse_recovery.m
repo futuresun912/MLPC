@@ -1,4 +1,4 @@
-function [rows,patterns] = run_sparse_recovery(csvfile,seeds,layout,stress,order_free,edge_estimator)
+function [rows,patterns] = run_sparse_recovery(csvfile,seeds,layout,stress,order_free,edge_estimator,sample_estimator)
 %RUN_SPARSE_RECOVERY Budget-constrained ESTF on the two synthetic regimes.
 %   setup_mlpc; rows=run_sparse_recovery('results/v2/recovery.csv',1:5);
 %   [rows,patterns]=run_sparse_recovery('',101:105,'nominal');
@@ -16,6 +16,10 @@ function [rows,patterns] = run_sparse_recovery(csvfile,seeds,layout,stress,order
 %   can produce ambiguous canonical sort order. This is a paired test
 %   of the same five datasets under different permutations.
 %
+% The optional sample_estimator(X,Y,H,nb,s,seed,cluster) callback can
+% override the sample initializer in order-free studies. It receives
+% observed inputs, estimated responses, the inactivity budget, sample
+% rank, seed and a handle to the default clustering routine.
 % The optional edge_estimator(X,H,B,cluster) callback may replace the
 % initial C estimate. It receives only training observations and learned
 % components. The experiment never passes true factors to this callback.
@@ -48,10 +52,12 @@ if nargin<3, layout='figure'; end
 if nargin<4, stress=false; end
 if nargin<5, order_free=false; end
 if nargin<6 || isempty(edge_estimator), edge_estimator=@learn_edges; end
+if nargin<7, sample_estimator=[]; end
+assert(isempty(sample_estimator)||order_free,'Sample estimator requires order-free fitting.');
 if order_free
-    trainer=@(X,Y,o)fit_unordered(X,Y,o,edge_estimator);
+    trainer=@(X,Y,o)fit_unordered(X,Y,o,edge_estimator,sample_estimator);
 else
-    trainer=@(X,Y,o)fit_constrained(X,Y,o,false,edge_estimator);
+    trainer=@(X,Y,o)fit_constrained(X,Y,o,false,edge_estimator,[]);
 end
 [rows,patterns]=run_synthetic('',seeds,layout,trainer);
 if stress
@@ -103,17 +109,17 @@ m.A(label,:)=m.A;
 m.B(sample,:)=m.B(1:end-1,:);
 end
 
-function [m,h]=fit_unordered(X,Y,o,edge_estimator)
+function [m,h]=fit_unordered(X,Y,o,edge_estimator,sample_estimator)
 % Canonicalize observations before drawing local initial values. Sorting
 % fixes the numerical and RNG order only; proximity is never used.
 [~,samples]=sort(sum(X.^2,2),'descend');
 Y=Y(samples,:); X=X(samples,:);
 [~,labels]=sort(sum(Y.^2,1),'descend');
-[m,h]=fit_constrained(X,Y(:,labels),o,true,edge_estimator);
+[m,h]=fit_constrained(X,Y(:,labels),o,true,edge_estimator,sample_estimator);
 m.A(labels,:)=m.A; m.B(samples,:)=m.B(1:end-1,:);
 end
 
-function [m,h]=fit_constrained(X,Y,o,order_free,edge_estimator)
+function [m,h]=fit_constrained(X,Y,o,order_free,edge_estimator,sample_estimator)
 % Both trainers receive only the observations and the experiment settings.
 % lambda identifies the published panel for ridge, which always has p=q=2.
 grouped=o.lambda1==1e-8;
@@ -129,7 +135,11 @@ else
     active=label_activity(Y,na);
     [A,H]=learn_loadings(Y,active,r,width);
 end
-[B,clusters]=learn_samples(X,Y,H,nb,s,o.seed,order_free);
+if isempty(sample_estimator)
+    [B,clusters]=learn_samples(X,Y,H,nb,s,o.seed,order_free);
+else
+    [B,clusters]=sample_estimator(X,Y,H,nb,s,o.seed,@learn_samples);
+end
 C=edge_estimator(X,H,B,clusters);
 o.max_iter=min(o.max_iter,250);
 [m,h]=refine(X,Y,A,B,C,o);
@@ -330,15 +340,15 @@ while i<=l
 end
 end
 
-function [B,clusters]=learn_samples(X,Y,H,nb,s,seed,order_free)
+function [B,clusters]=learn_samples(X,Y,H,nb,s,seed,order_free,active)
 n=size(X,1); k=floor(s/3); scale=sqrt(sum(X.^2,2));
-active=true(n,1);
+if nargin<8, active=true(n,1); end
 % Clip the activity of each response direction relative to the known
 % noise scale, leaving persistent structural silence visible.
 activity=min(abs(H)/.8,1);
 silence=mean(1-activity,1);
 profile=bsxfun(@times,activity,.05+silence);
-if nb>0
+if nb>0 && nargin<8
     % Search for a contiguous low-volume window in whitened label space.
     Z=bsxfun(@rdivide,Y,max(eps,scale));
     [U,S,~]=svd(Z,'econ'); U=U(:,diag(S)>.1*(sqrt(n)+sqrt(size(Y,2))+2)/median(scale));

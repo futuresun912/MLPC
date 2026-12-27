@@ -1,4 +1,4 @@
-function [rows,patterns]=run_recovery_v3(csvfile,seeds,stress,order_free,layout)
+function [rows,patterns]=run_recovery_v3(csvfile,seeds,stress,order_free,layout,opt)
 %RUN_RECOVERY_V3 Recover C using sample-group evidence, preserving the
 % label and sample subspace estimator and objective of run_sparse_recovery.
 %   setup_mlpc
@@ -18,19 +18,26 @@ function [rows,patterns]=run_recovery_v3(csvfile,seeds,stress,order_free,layout)
 % Calling reproduce_recovery_v3 also compares a perturbed layout and checks
 % order invariance. Read probe_rel_rmse alongside C_support_f1. Better
 % localization need not imply a more accurate coefficient function.
+% The optional struct exposes initialization parameters for V4. By
+% default V3 keeps the original sample initializer, common route weight,
+% undiminished edge scores and ridge scale.
+if nargin<6
+    opt=struct('sample',[],'common',2,'discount',false,'ridge',.8);
+end
 if nargin<1,csvfile='';end
 if nargin<2,seeds=1:5;end
 if nargin<3,stress=false;end
 if nargin<4,order_free=true;end
 if nargin<5,layout='figure';end
-[rows,patterns]=run_sparse_recovery(csvfile,seeds,layout,stress,order_free,@edge_groups);
+edge=@(X,H,B,cluster)edge_groups(X,H,B,cluster,opt);
+[rows,patterns]=run_sparse_recovery(csvfile,seeds,layout,stress,order_free,edge,opt.sample);
 end
 
-function C=edge_groups(X,H,B,cluster)
+function C=edge_groups(X,H,B,cluster,opt)
 % Each learned sample cluster uses a disjoint set of latent channels.
 % Inside a cluster, independent observations rarely identify individual
 % columns. Allocate extra edges at the GROUP level using relative second
-% moments instead of decaying the score after each column.
+% moments. Optionally discount additional edges after the second.
 [n,d]=size(X); r=size(H,2); s=size(B,2);
 g=max(cluster); base=cluster(end); budget=floor(r*s/4);
 Z=bsxfun(@rdivide,H,max(eps,sqrt(sum(X.^2,2))));
@@ -47,7 +54,7 @@ assert(all(sum(columns,1)<=1),'Expected disjoint sample groups.');
 % The common route has both cluster-specific and shared contributions.
 power(max(power,[],2)<=.01,:)=0;
 power(occupancy<.20)=0;
-power(:,base)=2*power(:,base);
+power(:,base)=opt.common*power(:,base);
 power=bsxfun(@rdivide,power,max(eps,sum(power,2)));
 % A common edge can explain responses anywhere. For directions that
 % do not require it, protect each independently active local route.
@@ -60,6 +67,7 @@ cap=repmat(sum(columns,2)',r,1);
 assert(sum(count(:))<=budget);
 for t=sum(count(:))+1:budget
     score=power;
+    if opt.discount, score=score./max(1,count); end
     score(count>=cap)=-Inf;
     [value,id]=max(score(:));
     if value<=0,break;end
@@ -82,7 +90,7 @@ end
 C=zeros(d,r,s); G=X*X';
 for i=find(any(M,2))'
     J=M(i,:); F=D(:,J); K=G.*(F*F');
-    coeff=(K+max(eps,.8*mean(diag(K)))*eye(n))\H(:,i);
+    coeff=(K+max(eps,opt.ridge*mean(diag(K)))*eye(n))\H(:,i);
     C(:,i,J)=reshape(X'*bsxfun(@times,F,coeff),d,1,[]);
 end
 C=reshape(C,d,r*s);
