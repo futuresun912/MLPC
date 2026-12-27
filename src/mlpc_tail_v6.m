@@ -14,6 +14,7 @@ else
 end
 p=mlpc_tail_v5_terms(old,X,Y);
 p.excess=old.tail;p.recipe='tail6';
+h.rankScores=raw; % Optional V7 calibration reuses these same unadjusted scores.
 h.scores=mlpc_tail_v6_adjust(p,Q,raw);
 [p.rule,~,m]=mlpc_calibrate(Y,h.scores,V);
 a=m.auc_label;if ~isfinite(a),a=m.auc;end

@@ -6,7 +6,7 @@ function [p,h]=mlpc_rank_fit(X,Y,opts)
 if nargin<3,opts=struct();end
 o=struct('cut',0,'gamma',[4 4],'mix',.3,'smooth',.25,'weight',1,...
     'exponent',.5,'gain',1,'warm_lambda',1,'max_iter',4,'lambda1',.001,...
-    'lambda2',.001,'local_scale',.1,'seed',17,'mode','joint');
+    'lambda2',.001,'local_scale',.1,'seed',17,'mode','joint','p',2,'q',2);
 for key=fieldnames(opts)'
     if ~isfield(o,key{1}),error('MLPC:option','Unknown option %s.',key{1});end
     o.(key{1})=opts.(key{1});

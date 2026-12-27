@@ -3,7 +3,9 @@ function [scores,parts]=mlpc_predict(m,X,NX,k)
 % NX optional features for cosine search. They must match opt.neighbor_x.
 % The local model geometry is Frobenius on L by D coefficients. Negative
 % similarities are clipped to zero. No positive neighbors means global only.
-if nargin<3||isempty(NX), NX=X; end
+% Opt in with m.fastWeber=true after build_weber_v7. Small real batches
+% use the optional native loop if available. All others use MATLAB.
+if nargin<3||isequal(size(NX),[0 0]), NX=X; end
 if nargin<4, k=5; end
 X=double(X); NX=double(NX);
 if size(X,2)~=m.d||size(NX,1)~=size(X,1)||size(NX,2)~=size(m.neighbors,2)||...
@@ -47,7 +49,8 @@ if ~strcmp(m.opt.mode,'global') && any(any(m.B(1:end-1,:)))
         end
     end
     fixed=isfield(m,'fixedWeber') && m.fixedWeber;
-    med=weber(m.B,ids,weights,(G+G')/2,fixed);
+    native=isfield(m,'fastWeber') && isequal(m.fastWeber,true);
+    med=weber(m.B,ids,weights,(G+G')/2,fixed,native);
 end
 individual=mlpc_contract(T,med,r)*m.A';
 scores=common+individual;
@@ -61,11 +64,18 @@ function A=normalize_rows(A)
 A=spdiags(1./max(sqrt(full(sum(A.^2,2))),eps),0,size(A,1),size(A,1))*A;
 end
 
-function M=weber(B,ids,w,G,fixed)
+function M=weber(B,ids,w,G,fixed,native)
 % Weiszfeld with the subgradient correction at coincident sites.
 [n,k]=size(ids); s=size(B,2);
-P=reshape(B(ids(:),:),n,k,s);
 w=bsxfun(@rdivide,w,max(sum(w,2),eps));
+if native && n>0 && n<=128 && k<=16 && s>0 && s<=128 && ...
+        isa(B,'double') && isa(G,'double') && isreal(B) && isreal(G) && ...
+        isreal(w) && exist('mlpc_weber_v7_mex','file')==3
+    cutoff=1e-12*max(1,sqrt(norm(G,'fro')));
+    M=mlpc_weber_v7_mex(full(B(ids(:),:)),w,full(G),cutoff,fixed);
+    return
+end
+P=reshape(B(ids(:),:),n,k,s);
 M=reshape(sum(bsxfun(@times,P,w),2),n,s);
 if n==0, return; end
 cutoff=1e-12*max(1,sqrt(norm(G,'fro')));
