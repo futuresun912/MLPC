@@ -2,19 +2,20 @@ function run_variants_v7(out,names,splits,block)
 %RUN_VARIANTS_V7 Matched Table IV variants on one five-split block.
 % Keep validation search space, seeds and representation fixed. Compare
 % each penalty separately. The p=q=2 rows must match V7 Table III.
-% Use block='v8' for five further holdouts. Their filenames include v8.
+% Use 'v8', 'v9' or 'v10' to repeat on five additional splits per block.
+% Their filenames include the block identifier.
 if nargin<1,out=fullfile('rerun','v7');end
 if nargin<2,names={'birds','emotions','genbase'};end
 if nargin<3,splits=1:5;end
 if nargin<4,block='v7';end
-assert(ismember(block,{'v7','v8'}));
+assert(ismember(block,{'v7','v8','v9','v10'}));
 if ischar(names),names={names};end
 folder=fullfile(out,'variants');if ~exist(folder,'dir'),mkdir(folder);end
 root=fileparts(fileparts(mfilename('fullpath')));
 for key=reshape(names,1,[])
     name=key{1};assert(ismember(name,{'birds','emotions','genbase'}));
     prefix=name;
-    if strcmp(block,'v8'),prefix=[name '_v8'];end
+    if ~strcmp(block,'v7'),prefix=[name '_' block];end
     d=load(fullfile(root,'data',[name '.mat']),'X','Y');
     for j=reshape(splits,1,[])
         [I,J,T]=v4_split(name,j,block,size(d.X,1));
