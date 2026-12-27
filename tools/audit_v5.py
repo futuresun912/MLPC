@@ -23,32 +23,8 @@ KEYS = a.KEYS
 
 def audit_one(path, ds, block, j, y, perm):
     z = io.loadmat(path, simplify_cells=True)
-    indices = np.split(perm, [round(len(y)*.6), round(len(y)*.8)])
-    for k, idx in zip('IJT', indices):
-        a.check(np.array_equal(z[k], idx+1), f'{path.name} {k} mismatch')
-    train, val, test = [y[idx] for idx in indices]
+    train, val, test, metrics, within = check_record(z, path, y, perm)
     s, rule = z['S'], z['rule']
-    f = train.mean(axis=0)+.01
-    a.check(bool(rule['atleastone']) == train.any(axis=1).all(), 'empty-row rule')
-    a.close(rule['threshold'], rule['base']*(f/f.mean())**rule['alpha'], 'threshold')
-    a.check(np.array_equal(a.decide(s, rule), z['H']), 'decisions')
-    metrics = a.evaluate(test, s, rule)
-    for k, value in metrics.items():
-        a.close(value, z['scores'][k], k)
-    obj = np.atleast_1d(z['objective'])
-    a.check(len(obj) and np.isfinite(obj).all() and
-            np.all(np.diff(obj) <= a.EPS*max(1, obj[0])), 'objective')
-    occ, widths = z['occ'], z['widths']
-    a.check(len(occ) == len(widths) == 3 and len(occ[0]) == train.shape[1]
-            and len(occ[1]) == len(train)+1 and widths[2] == widths[0]*widths[1],
-            'core dimensions')
-    within = []
-    for o, w in zip(occ, widths):
-        a.check(w > 0 and len(o) > 0 and np.count_nonzero(o) > 0 and
-                np.all((0 <= o) & (o <= w) & (o == np.floor(o))), 'invalid support')
-        within.append(1-o.sum()/(np.count_nonzero(o)*w))
-    a.close(within, z['within'], 'zeros in nonempty rows')
-    a.check(np.all(np.array(within) >= np.array([.75, 2/3, .75])-a.EPS), 'zero budgets')
     key = dict(dataset=ds, block=block, split=j)
     extras = z.get('extra', {})
     row = dict(**key, recipe=z['recipe'], **a.five(metrics), **dict(zip('ABC', within)),
@@ -92,6 +68,37 @@ def audit_one(path, ds, block, j, y, perm):
     return row, ctrl, cover
 
 
+def check_record(z, path, y, perm):
+    """Check the prediction schema shared by the V5 and V6 experiments."""
+    indices = np.split(perm, [round(len(y)*.6), round(len(y)*.8)])
+    for k, idx in zip('IJT', indices):
+        a.check(np.array_equal(z[k], idx+1), f'{path.name} {k} mismatch')
+    train, val, test = [y[idx] for idx in indices]
+    s, rule = z['S'], z['rule']
+    f = train.mean(axis=0)+.01
+    a.check(bool(rule['atleastone']) == train.any(axis=1).all(), 'empty-row rule')
+    a.close(rule['threshold'], rule['base']*(f/f.mean())**rule['alpha'], 'threshold')
+    a.check(np.array_equal(a.decide(s, rule), z['H']), 'decisions')
+    metrics = a.evaluate(test, s, rule)
+    for k, value in metrics.items():
+        a.close(value, z['scores'][k], k)
+    obj = np.atleast_1d(z['objective'])
+    a.check(len(obj) and np.isfinite(obj).all() and
+            np.all(np.diff(obj) <= a.EPS*max(1, obj[0])), 'objective')
+    occ, widths = z['occ'], z['widths']
+    a.check(len(occ) == len(widths) == 3 and len(occ[0]) == train.shape[1]
+            and len(occ[1]) == len(train)+1 and widths[2] == widths[0]*widths[1],
+            'core dimensions')
+    within = []
+    for o, w in zip(occ, widths):
+        a.check(w > 0 and len(o) > 0 and np.count_nonzero(o) > 0 and
+                np.all((0 <= o) & (o <= w) & (o == np.floor(o))), 'invalid support')
+        within.append(1-o.sum()/(np.count_nonzero(o)*w))
+    a.close(within, z['within'], 'zeros in nonempty rows')
+    a.check(np.all(np.array(within) >= np.array([.75, 2/3, .75])-a.EPS), 'zero budgets')
+    return train, val, test, metrics, within
+
+
 def collect(folder):
     fits, controls, coverage, overlap = [], [], [], []
     for ds in a.DATA:
@@ -118,12 +125,12 @@ def collect(folder):
         a.save(folder/(key+'.csv'), rows)
 
 
-def refits(folder):
+def refits(folder, blocks=BLOCKS):
     """Check deployment predictions separately from Table III."""
     rows = []
     for ds in CHANGED:
         labels = io.loadmat(ROOT/'data'/f'{ds}.mat', variable_names=['Y'])['Y'].astype(bool)
-        for block in BLOCKS:
+        for block in blocks:
             for j in range(1, 6):
                 path = folder/'predictions'/f'{ds}_{block}_{j}.mat'
                 z = io.loadmat(path, simplify_cells=True)
@@ -146,7 +153,7 @@ def refits(folder):
                     a.check(record[k] >= budget-a.EPS, 'refit budget '+k)
                 rows.append(record)
     a.save(folder/'development.csv', rows)
-    print('Verified 50 deployment refits separately.')
+    print('Verified', len(rows), 'deployment refits separately.')
 
 
 def indexed(path, name='dataset'):
