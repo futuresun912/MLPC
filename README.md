@@ -2,6 +2,42 @@
 
 An independent MATLAB implementation of Lin et al., [Multi-Label Personalized Classification via Exclusive Sparse Tensor Factorization](https://doi.org/10.1109/ICDM58522.2023.00049), IEEE ICDM 2023, pp. 398–407. Includes the four ESTF penalties, inductive Weber prediction, the multi-view extension and experiments for Tables III–IV and Figures 3–7.
 
+## V4 benchmark
+
+The extended MATLAB models exceed all 24 published Table III MLPC means under example-wise AUC in each of four blocks of five holdouts. Under label-wise AUC, the 20-run averages exceed 22 of 24 targets. Medical reaches .94627 against .958 and Yeast reaches .74947 against .758. The original split indices and AUC convention are unknown. The [original ESTF solver](src/mlpc_fit.m) remains available.
+
+| Dataset | ACC | Example AUC | Macro F1 | Micro F1 | Label AUC |
+|---|---:|---:|---:|---:|---:|
+| Birds | 0.20349 | 0.45497 | 0.40562 | 0.52240 | 0.86346 |
+| Emotions | 0.59650 | 0.84511 | 0.69304 | 0.70387 | 0.85247 |
+| Genbase | 0.99249 | 0.99868 | 0.73662 | 0.99296 | 0.99798 |
+| Medical | 0.78767 | 0.97977 | 0.37888 | 0.80672 | 0.94627 |
+| Rcv1s2 | 0.44600 | 0.93271 | 0.35205 | 0.51282 | 0.92458 |
+| Yeast | 0.57830 | 0.85019 | 0.50397 | 0.69529 | 0.74947 |
+
+Every row averages 20 repeated 60/20/20 train/validation/test splits. Each split uses a single predictor for every metric. Compared with V3 on those same splits, 16 of the 24 means improve and 8 are unchanged. Test rows can recur across splits. Genbase has many identical input rows across partitions. The [full study](results/v4/README.md) includes the [new block](protocol/v4), [means and SDs](results/v4/summary.csv), [individual runs](results/v4/fits.csv), [personalization](results/v4/comparisons.csv), [synthetic recovery](results/v4/recovery_summary.csv) and [timings](results/v4/cache_speed.csv).
+
+### V4 quick start
+
+After [data preparation](#reproduction) run these commands from the project root.
+
+~~~matlab
+setup_mlpc
+test_v4
+test_local_v4
+test_yeast_v4
+test_recovery_v4
+[p,h] = fit_v4('emotions',1,'v4');
+infer = compile_v4(p);  % Optional snapshot for repeated queries
+d = load('data/emotions.mat','X');
+[~,~,T] = v4_split('emotions',1,'v4',size(d.X,1));
+[S,H,parts] = infer(d.X(T,:));
+~~~
+
+For your own data with a matching representation, call `mlpc_train_v4(name,Xtrain,Ytrain,Xval,Yval,seed)` and `predict_v4(p,Xnew)`. [The recipe guide](results/v4/README.md#estimators) explains the constraints and how to rerun the experiments. The source tree has been statically checked for MATLAB R2021a. Runtime measurements use GNU Octave 9.4 and single-threaded OpenBLAS.
+
+## V3 overview
+
 **V3 results.** On six datasets, all 24 published MLPC means in Table III are exceeded using example-wise AUC in each of three sets of five holdouts. With label-wise AUC the counts are 21, 22 and 22 out of 24. The paper does not specify its AUC aggregation or release the original split indices. Treat the comparisons as descriptive. Full sparse support recovery and universal gains from personalization remain unconfirmed.
 
 [Methods and limitations](results/v3/README.md) · [Per-split results](results/v3/summary.csv) · [Ablations](results/v3/comparisons.csv) · [Synthetic recovery](results/v3/recovery_summary.csv) · [Timing](results/v3/speed.csv)
