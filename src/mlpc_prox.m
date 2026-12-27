@@ -5,6 +5,12 @@ if strcmp(o.penalty,'ridge')
     U=bsxfun(@rdivide,V,1+2*a);
 elseif o.p==2 && o.q==2
     % Exact threshold of the squared l1 norm. Monotone active-set updates.
+    if isfield(o,'fastProx') && isequal(o.fastProx,true) && ...
+            isa(V,'double') && isreal(V) && ~issparse(V) && ~issparse(a) && ...
+            exist('mlpc_prox_v8_mex','file')==3
+        U=mlpc_prox_v8_mex(V,double(a));
+        return
+    end
     v=abs(V);
     t=(2*a./(1+2*a*size(V,2))).*sum(v,2);
     for k=1:size(V,2)

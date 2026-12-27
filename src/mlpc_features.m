@@ -1,5 +1,8 @@
 function [Z,NX,state]=mlpc_features(X,state)
 % Fit preprocessing when state lacks a scale. Apply it otherwise.
+if ~ismatrix(X)||~isreal(X)||any(~isfinite(nonzeros(X)))
+    error('MLPC:features','Expected finite real feature values.');
+end
 X=double(X); fit=~isfield(state,'scale');
 if fit
     state.keep=find(any(X,1));
