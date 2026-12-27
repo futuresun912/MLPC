@@ -1,4 +1,4 @@
-function [rows,patterns]=run_recovery_v4(csvfile,seeds,stress,layout,legacy_edges,allocate)
+function [rows,patterns]=run_recovery_v4(csvfile,seeds,stress,layout,legacy_edges,allocate,robust,sweeps,postfit)
 %RUN_RECOVERY_V4 Learn sample clusters and sparse edges from X and Y.
 %   setup_mlpc; run_recovery_v4('results/v4/recovery.csv',1:5)
 % Keep V3's label estimator, sparsity budgets, shared edge mask,
@@ -13,6 +13,10 @@ function [rows,patterns]=run_recovery_v4(csvfile,seeds,stress,layout,legacy_edge
 % The optional allocation callback changes only group edge counts. It
 % receives estimated signal powers, occupancy, the inferred common group,
 % learned group memberships and edge budget.
+% With robust=true, pass squared absolute first moments as group powers.
+if nargin<9,postfit=[];end
+if nargin<8,sweeps=250;end
+if nargin<7,robust=false;end
 if nargin<6,allocate=[];end
 if nargin<5,legacy_edges=false;end
 if nargin<1,csvfile='';end
@@ -22,7 +26,7 @@ if nargin<4,layout='figure';end
 % Discounting the third and later channels leaves more room for weak
 % routes. The edge covariance ridge uses a fraction of its mean diagonal.
 opt=struct('sample',@init,'common',2.5,'discount',true,'ridge',.25);
-opt.allocate=allocate;
+opt.allocate=allocate;opt.robust=robust;opt.sweeps=sweeps;opt.postfit=postfit;
 if legacy_edges, opt.common=2; opt.discount=false; end
 [rows,patterns]=run_recovery_v3(csvfile,seeds,stress,true,layout,opt);
 end

@@ -1,4 +1,4 @@
-function [rows,patterns] = run_sparse_recovery(csvfile,seeds,layout,stress,order_free,edge_estimator,sample_estimator)
+function [rows,patterns] = run_sparse_recovery(csvfile,seeds,layout,stress,order_free,edge_estimator,sample_estimator,sweeps,postfit)
 %RUN_SPARSE_RECOVERY Budget-constrained ESTF on the two synthetic regimes.
 %   setup_mlpc; rows=run_sparse_recovery('results/v2/recovery.csv',1:5);
 %   [rows,patterns]=run_sparse_recovery('',101:105,'nominal');
@@ -46,6 +46,12 @@ function [rows,patterns] = run_sparse_recovery(csvfile,seeds,layout,stress,order
 % *_within_zero excludes fully inactive groups. *_inactive_f1 scores
 % membership in the set of zero rows, undefined if the true set is empty.
 % See run_synthetic for permutation alignment, probe error and limitations.
+% The eighth argument caps sweeps. The optional postfit callback receives
+% only the training function, inputs, responses and fitting options. Its
+% output stages are evaluated independently by run_synthetic after fitting.
+if nargin<9,postfit=[];end
+if nargin<8,sweeps=250;end
+assert(isscalar(sweeps)&&sweeps==floor(sweeps)&&sweeps>=1&&sweeps<=250);
 if nargin<1, csvfile=''; end
 if nargin<2, seeds=1:5; end
 if nargin<3, layout='figure'; end
@@ -58,6 +64,15 @@ if order_free
     trainer=@(X,Y,o)fit_unordered(X,Y,o,edge_estimator,sample_estimator);
 else
     trainer=@(X,Y,o)fit_constrained(X,Y,o,false,edge_estimator,[]);
+end
+if sweeps<250
+    original=trainer;
+    trainer=@(X,Y,o)original(X,Y,setfield(o,'max_iter',sweeps)); %#ok<SFLD>
+end
+if ~isempty(postfit)
+    assert(~stress,'Use the paired refit on the original ordering.');
+    source=trainer;
+    trainer=@(X,Y,o)postfit(source,X,Y,o);
 end
 [rows,patterns]=run_synthetic('',seeds,layout,trainer);
 if stress

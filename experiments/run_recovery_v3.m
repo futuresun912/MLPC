@@ -29,8 +29,10 @@ if nargin<2,seeds=1:5;end
 if nargin<3,stress=false;end
 if nargin<4,order_free=true;end
 if nargin<5,layout='figure';end
+if ~isfield(opt,'sweeps'),opt.sweeps=250;end
+if ~isfield(opt,'postfit'),opt.postfit=[];end
 edge=@(X,H,B,cluster)edge_groups(X,H,B,cluster,opt);
-[rows,patterns]=run_sparse_recovery(csvfile,seeds,layout,stress,order_free,edge,opt.sample);
+[rows,patterns]=run_sparse_recovery(csvfile,seeds,layout,stress,order_free,edge,opt.sample,opt.sweeps,opt.postfit);
 end
 
 function C=edge_groups(X,H,B,cluster,opt)
@@ -46,7 +48,12 @@ for j=1:g
     idx=cluster(1:n)==j;
     columns(j,:)=any(B(cluster==j,:),1);
     if ~any(idx),continue;end
-    power(:,j)=mean(Z(idx,:).^2,1)';
+    if isfield(opt,'robust') && opt.robust
+        % V6 measures scale using a first absolute moment before squaring.
+        power(:,j)=mean(abs(Z(idx,:)),1)'.^2;
+    else
+        power(:,j)=mean(Z(idx,:).^2,1)';
+    end
     occupancy(:,j)=mean(abs(Z(idx,:))>.13,1)';
 end
 assert(all(sum(columns,1)<=1),'Expected disjoint sample groups.');
