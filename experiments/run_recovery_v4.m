@@ -1,4 +1,4 @@
-function [rows,patterns]=run_recovery_v4(csvfile,seeds,stress,layout,legacy_edges)
+function [rows,patterns]=run_recovery_v4(csvfile,seeds,stress,layout,legacy_edges,allocate)
 %RUN_RECOVERY_V4 Learn sample clusters and sparse edges from X and Y.
 %   setup_mlpc; run_recovery_v4('results/v4/recovery.csv',1:5)
 % Keep V3's label estimator, sparsity budgets, shared edge mask,
@@ -8,8 +8,12 @@ function [rows,patterns]=run_recovery_v4(csvfile,seeds,stress,layout,legacy_edge
 % These initialization changes apply only to the Fig. 3 reconstruction.
 % The returned B and C contribute to the ordinary V3 objective without
 % passing truth, label positions or sample order into the initializer.
-% The optional last argument restores V3 edge allocation in a separate
+% The optional fifth argument restores V3 edge allocation in a separate
 % attribution diagnostic. It never selects between settings by test score.
+% The optional allocation callback changes only group edge counts. It
+% receives estimated signal powers, occupancy, the inferred common group,
+% learned group memberships and edge budget.
+if nargin<6,allocate=[];end
 if nargin<5,legacy_edges=false;end
 if nargin<1,csvfile='';end
 if nargin<2,seeds=1:5;end
@@ -18,6 +22,7 @@ if nargin<4,layout='figure';end
 % Discounting the third and later channels leaves more room for weak
 % routes. The edge covariance ridge uses a fraction of its mean diagonal.
 opt=struct('sample',@init,'common',2.5,'discount',true,'ridge',.25);
+opt.allocate=allocate;
 if legacy_edges, opt.common=2; opt.discount=false; end
 [rows,patterns]=run_recovery_v3(csvfile,seeds,stress,true,layout,opt);
 end

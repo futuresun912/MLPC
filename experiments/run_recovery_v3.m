@@ -54,24 +54,30 @@ assert(all(sum(columns,1)<=1),'Expected disjoint sample groups.');
 % The common route has both cluster-specific and shared contributions.
 power(max(power,[],2)<=.01,:)=0;
 power(occupancy<.20)=0;
-power(:,base)=opt.common*power(:,base);
-power=bsxfun(@rdivide,power,max(eps,sum(power,2)));
-% A common edge can explain responses anywhere. For directions that
-% do not require it, protect each independently active local route.
-need=occupancy>.4;
-need(need(:,base),:)=false;
-need(:,base)=occupancy(:,base)>.4;
-need=need & power>0;
-count=double(need);
-cap=repmat(sum(columns,2)',r,1);
-assert(sum(count(:))<=budget);
-for t=sum(count(:))+1:budget
-    score=power;
-    if opt.discount, score=score./max(1,count); end
-    score(count>=cap)=-Inf;
-    [value,id]=max(score(:));
-    if value<=0,break;end
-    count(id)=count(id)+1;
+if isfield(opt,'allocate') && ~isempty(opt.allocate)
+    count=opt.allocate(power,occupancy,base,columns,budget);
+    assert(isequal(size(count),[r g]) && all(count(:)>=0 & count(:)==fix(count(:))));
+    assert(sum(count(:))<=budget && all(all(bsxfun(@le,count,sum(columns,2)'))));
+else
+    power(:,base)=opt.common*power(:,base);
+    power=bsxfun(@rdivide,power,max(eps,sum(power,2)));
+    % A common edge can explain responses anywhere. For directions that
+    % do not require it, protect each independently active local route.
+    need=occupancy>.4;
+    need(need(:,base),:)=false;
+    need(:,base)=occupancy(:,base)>.4;
+    need=need & power>0;
+    count=double(need);
+    cap=repmat(sum(columns,2)',r,1);
+    assert(sum(count(:))<=budget);
+    for t=sum(count(:))+1:budget
+        score=power;
+        if opt.discount, score=score./max(1,count); end
+        score(count>=cap)=-Inf;
+        [value,id]=max(score(:));
+        if value<=0,break;end
+        count(id)=count(id)+1;
+    end
 end
 % Resolve partly filled groups by normalized correlations with the
 % design of each candidate channel, without using latent column order.
