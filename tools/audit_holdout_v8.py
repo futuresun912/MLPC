@@ -1,7 +1,8 @@
-"""Evaluate a new five-split block of the frozen V7 estimators and pool with V7.
+"""Evaluate a five-split block of the frozen V7 estimators and pool with earlier blocks.
 
 Generate the 30 main and 60 variant MAT files with run_v7 and run_variants_v7
-on block 'v8'. The historical V7 records come from the public per-fit CSVs.
+on block 'v8' (default), 'v9' or 'v10' (--block v10). Historical records come from the
+public per-fit CSVs. Pooled results include all preceding blocks.
 Use --summary-only to recompute both tables without datasets or MAT files.
 """
 import argparse
@@ -24,43 +25,52 @@ else:
 
 ROOT = a.ROOT
 HISTORY = ROOT/'results/v7'
-BLOCKS = (*old.BLOCKS, 'v8')
+SEEDS = {'v8': 117000, 'v9': 136000, 'v10': 153000}
 SPLITS = range(1, 6)
 RECIPES = dict(birds='local4', emotions='local4', genbase='rank',
                medical='tail7', rcv1s2='sparse', yeast='yeast6')
 
 
-def check_splits(ds):
-    """Check that the 40 test sets are distinct, not statistically independent."""
+def holdouts(latest):
+    """Ordered holdout blocks up to and including the requested one."""
+    blocks = tuple(SEEDS)
+    return blocks[:blocks.index(latest)+1]
+
+
+def check_splits(ds, latest='v8'):
+    """Check distinct test sets. They may still share individual observations."""
     tests = set()
     n = None
     fresh = None
-    for block in BLOCKS:
+    blocks = (*old.BLOCKS, *holdouts(latest))
+    for block in blocks:
         folder = ROOT/'protocol'/('' if block == 'main' else block)
         p = np.loadtxt(folder/f'{ds}.csv', delimiter=',', dtype=int).T-1
         if n is None:
             n = p.shape[1]
         a.check(p.shape == (5, n) and np.all(np.sort(p, axis=1) == np.arange(n)),
                 f'{ds} {block} permutations')
-        if block == 'v8':
+        if block == latest:
             fresh = p
         for j, perm in enumerate(p, 1):
-            if block == 'v8':
-                expected = np.random.default_rng(117000+j).permutation(n)
-                a.check(np.array_equal(perm, expected), f'{ds} V8 seed {j}')
+            if block in SEEDS:
+                expected = np.random.default_rng(SEEDS[block]+j).permutation(n)
+                a.check(np.array_equal(perm, expected), f'{ds} {block} seed {j}')
             tests.add(tuple(sorted(perm[round(.8*n):])))
-    a.check(len(tests) == 40, f'{ds} duplicate test sets')
+    a.check(len(tests) == len(blocks)*len(SPLITS), f'{ds} duplicate test sets')
     return fresh
 
 
-def collect(folder, splits):
+def collect(folder, splits, latest='v8'):
     main, variants = [], []
+    overlap = []
     for ds in a.DATA:
         data = io.loadmat(ROOT/'data'/f'{ds}.mat', variable_names=['X', 'Y'])
         x, y = data['X'], data['Y'].astype(bool)
         a.check(len(y) == x.shape[0] == splits[ds].shape[1], 'dataset size')
+        groups = a.feature_groups(x) if ds == 'genbase' and latest in ('v9','v10') else None
         for j, perm in enumerate(splits[ds], 1):
-            path = folder/'predictions'/f'{ds}_v8_{j}.mat'
+            path = folder/'predictions'/f'{ds}_{latest}_{j}.mat'
             z = io.loadmat(path, simplify_cells=True)
             train, val, _, scores, zero = common.check_record(z, path, y, perm)
             a.check(z['recipe'] == RECIPES[ds], 'incorrect prediction recipe')
@@ -73,14 +83,16 @@ def collect(folder, splits):
                 a.close(prev.calibration(train, val, e['validation'], z['rule']),
                         z['quality'], 'medical calibration')
             elif ds == 'yeast':
-                prev.audit_one(path, ds, 'v8', j, y, perm)
-            key = dict(dataset=ds, block='v8', split=j)
+                prev.audit_one(path, ds, latest, j, y, perm)
+            if groups is not None:
+                overlap.append(a.check_overlap(path, ds, latest, j, groups, y))
+            key = dict(dataset=ds, block=latest, split=j)
             main.append(dict(**key, recipe=z['recipe'], **a.five(scores), **dict(zip('ABC', zero)),
                              validation=z['quality'], fit_cpu_s=z['fitTime'], predict_cpu_s=z['predictTime']))
             if ds not in iv.DATA:
                 continue
             for tag in iv.VARIANTS:
-                p = folder/'variants'/f'{ds}_v8_{tag}_{j}.mat'
+                p = folder/'variants'/f'{ds}_{latest}_{tag}_{j}.mat'
                 u = io.loadmat(p, simplify_cells=True)
                 *_, metrics, within = common.check_record(u, p, y, perm)
                 a.check(np.array_equal(u['pq'], [int(t) for t in tag[1:]]), 'wrong penalty pair')
@@ -93,6 +105,10 @@ def collect(folder, splits):
                     a.close(z['S'], u['S'], 'Table III and IV scores')
                     a.check(np.array_equal(z['H'], u['H']), 'Table III and IV decisions')
                 variants.append(dict(**key, variant=tag, **a.five(metrics), **dict(zip('ABC', within))))
+    if overlap:
+        print('Genbase test rows with a training match', sum(r['seen'] for r in overlap),
+              'of', sum(r['test'] for r in overlap),
+              'unmatched split means', {k: mean(r[k] for r in overlap) for k in a.KEYS})
     a.save(folder/'fits.csv', main)
     a.save(folder/'variant_fits.csv', variants)
 
@@ -111,15 +127,16 @@ def index(path, datasets, blocks, tags):
     return keys
 
 
-def summarize(folder, table, datasets, history, tags, filename, output):
-    past = index(HISTORY/filename, datasets, history, tags)
-    fresh = index(folder/filename, datasets, ['v8'], tags)
-    fits = {**past, **fresh}
+def summarize(folder, table, datasets, history, tags, filename, output, latest='v8'):
+    fits = index(HISTORY/filename, datasets, history, tags)
+    for block in holdouts(latest):
+        source = folder if block == latest else ROOT/'results'/block
+        fits.update(index(source/filename, datasets, [block], tags))
     refs = {(r['dataset'], r.get('variant')): r for r in a.load(ROOT/'protocol'/f'table_{table}.csv')}
     a.check(set(refs) == set(product(datasets, tags)), 'published reference rows')
     summary = []
-    for blocks in [('v8',), (*history, 'v8')]:
-        label = 'v8' if len(blocks) == 1 else f'all{5*len(blocks)}'
+    for blocks in [(latest,), (*history, *holdouts(latest))]:
+        label = latest if len(blocks) == 1 else f'all{len(SPLITS)*len(blocks)}'
         for ds, tag in product(datasets, tags):
             runs = [fits[ds, b, j, tag] for b, j in product(blocks, SPLITS)]
             key = dict(block=label, dataset=ds)
@@ -149,13 +166,13 @@ def summarize(folder, table, datasets, history, tags, filename, output):
     return fits
 
 
-def audit(folder, summary_only):
-    splits = {ds: check_splits(ds) for ds in a.DATA}
+def audit(folder, summary_only, latest='v8'):
+    splits = {ds: check_splits(ds, latest) for ds in a.DATA}
     if not summary_only:
-        collect(folder, splits)
-    main = summarize(folder, 'iii', a.DATA, old.BLOCKS, [None], 'fits.csv', 'summary.csv')
-    variants = summarize(folder, 'iv', iv.DATA, ['v7'], iv.VARIANTS, 'variant_fits.csv', 'variants.csv')
-    for ds, block, j in product(iv.DATA, ['v7', 'v8'], SPLITS):
+        collect(folder, splits, latest)
+    main = summarize(folder, 'iii', a.DATA, old.BLOCKS, [None], 'fits.csv', 'summary.csv', latest)
+    variants = summarize(folder, 'iv', iv.DATA, ['v7'], iv.VARIANTS, 'variant_fits.csv', 'variants.csv', latest)
+    for ds, block, j in product(iv.DATA, ('v7', *holdouts(latest)), SPLITS):
         row, other = main[ds, block, j, None], variants[ds, block, j, 'p22']
         for k in (*a.KEYS, *'ABC'):
             a.close(float(row[k]), float(other[k]), f'{ds} {block} {j} Table III and IV {k}')
@@ -163,7 +180,8 @@ def audit(folder, summary_only):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--directory', type=Path, default=ROOT/'results/v8')
+    parser.add_argument('--block', choices=SEEDS, default='v8')
+    parser.add_argument('--directory', type=Path, help='default: results/<block>')
     parser.add_argument('--summary-only', action='store_true')
     args = parser.parse_args()
-    audit(args.directory, args.summary_only)
+    audit(args.directory or ROOT/'results'/args.block, args.summary_only, args.block)
