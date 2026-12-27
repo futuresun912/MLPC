@@ -53,3 +53,27 @@ counts on the model exclude these features and workspace.
 implicit tensor contraction, metric and cosine identities, and Weber solutions
 on tiny inputs. These checks validate the computation. They do not measure
 generalization on a multi-view benchmark.
+
+## Cached training and batched prediction
+
+V10 uses cached contractions within each sweep by default. At the update
+for a core, the left product includes all accepted updates and the right
+product still uses the untouched cores. Backtracking reuses both products.
+Batch prediction maintains separate stopping tests for each query.
+Set `opts.cache=false` to use the full recomputation and scalar reference.
+Use `opts.initial` for a cell of cores in model order. The two-view
+initializer requires a final column of ones in both training and query views.
+
+~~~matlab
+rng(7)
+X={ [randn(50,8),ones(50,1)], [randn(50,4),ones(50,1)] };
+Y=double(rand(50,3)>.5);
+[F,r]=mvmlpc_ridge_start(X,Y,3,.5);
+opts=struct('rank',r,'initial',{F},'maxIter',16);
+[m,h]=mvmlpc_fit(X,Y,opts);
+[S,parts]=mvmlpc_predict(m,{[randn(8,8),ones(8,1)],[randn(8,4),ones(8,1)]});
+~~~
+
+Run `setup_mlpc` and `test_multiview_v10` for reference checks.
+The [Yeast comparison](../results/v10/README.md) reports the effect of
+initialization separately from acceleration of a fixed model.
