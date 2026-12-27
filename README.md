@@ -2,6 +2,45 @@
 
 An independent MATLAB implementation of Lin et al., [Multi-Label Personalized Classification via Exclusive Sparse Tensor Factorization](https://doi.org/10.1109/ICDM58522.2023.00049), IEEE ICDM 2023, pp. 398–407. Includes the four ESTF penalties, inductive Weber prediction, the multi-view extension and experiments for Tables III–IV and Figures 3–7.
 
+## V5 results
+
+The six Table III datasets each have 25 repeated 60/20/20 splits. V5 exceeds all 24 published MLPC means with example-wise AUC. With label-wise AUC it reaches 22 of 24. The two remaining gaps are Medical (.94811 vs .958) and Yeast (.75456 vs .758). The paper's AUC convention and exact splits are unavailable. V5 extends the [original ESTF implementation](src/mlpc_fit.m) with constrained supports, supervised feature maps and calibrated decisions.
+
+| Dataset | ACC | Example AUC | Macro F1 | Micro F1 | Label AUC |
+|---|---:|---:|---:|---:|---:|
+| Birds | .20233 | .45187 | .40109 | .52096 | .85812 |
+| Emotions | .59618 | .84897 | .69347 | .70441 | .85550 |
+| Genbase | .99111 | .99853 | .72498 | .99172 | .99815 |
+| Medical | .78757 | .98148 | .38111 | .80719 | .94811 |
+| Rcv1s2 | .44753 | .93309 | .35136 | .51449 | .92390 |
+| Yeast | .57947 | .85275 | .50968 | .69563 | .75456 |
+
+The same splits and V4 controls give label AUC gains of .00141 for Medical and .00751 for Yeast. Six of the 24 example-AUC comparisons improve over V4 and 18 are unchanged. All 150 fits satisfy the explicit core sparsity budgets. Exact support recovery and a uniform gain from personalization remain open. [Full study and reproduction](results/v5/README.md) · [Per-split results](results/v5/fits.csv) · [Means and SDs](results/v5/summary.csv) · [Ablations](results/v5/comparisons.csv) · [Identifiability](results/v5/identifiability.csv)
+
+### Quick start
+
+After [data preparation](#reproduction), run from the repository root.
+
+~~~matlab
+setup_mlpc
+test_v5
+test_yeast_v5
+[p,h] = fit_v5('medical',1,'v5');
+d = load('data/medical.mat','X');
+[~,~,T] = v4_split('medical',1,'v5',size(d.X,1));
+infer = compile_v5(p);
+[S,H,parts] = infer(d.X(T,:));
+~~~
+
+For new data with the same representation use `mlpc_train_v5(name,Xtrain,Ytrain,Xval,Yval,seed)` and `predict_v5(p,Xnew)`. Optional acceleration includes packed sparse prediction on Rcv1s2 and a local MEX build for Yeast. The default requires no compiler. Measurements use GNU Octave 9.4 with single-threaded OpenBLAS. MATLAB R2021a syntax was checked statically.
+
+## Earlier versions
+
+[Version 4](results/v4/README.md) · [Version 3](results/v3/README.md) · [Version 2](results/v2/README.md)
+
+<details>
+<summary>V4 benchmark and usage</summary>
+
 ## V4 benchmark
 
 The extended MATLAB models exceed all 24 published Table III MLPC means under example-wise AUC in each of four blocks of five holdouts. Under label-wise AUC, the 20-run averages exceed 22 of 24 targets. Medical reaches .94627 against .958 and Yeast reaches .74947 against .758. The original split indices and AUC convention are unknown. The [original ESTF solver](src/mlpc_fit.m) remains available.
@@ -36,6 +75,11 @@ d = load('data/emotions.mat','X');
 
 For your own data with a matching representation, call `mlpc_train_v4(name,Xtrain,Ytrain,Xval,Yval,seed)` and `predict_v4(p,Xnew)`. [The recipe guide](results/v4/README.md#estimators) explains the constraints and how to rerun the experiments. The source tree has been statically checked for MATLAB R2021a. Runtime measurements use GNU Octave 9.4 and single-threaded OpenBLAS.
 
+</details>
+
+<details>
+<summary>V3 benchmark</summary>
+
 ## V3 overview
 
 **V3 results.** On six datasets, all 24 published MLPC means in Table III are exceeded using example-wise AUC in each of three sets of five holdouts. With label-wise AUC the counts are 21, 22 and 22 out of 24. The paper does not specify its AUC aggregation or release the original split indices. Treat the comparisons as descriptive. Full sparse support recovery and universal gains from personalization remain unconfirmed.
@@ -56,6 +100,8 @@ Averages across the 15 repeated splits. The datasets overlap across splits. Each
 | Yeast | 0.57153 | 0.84791 | 0.49900 | 0.68935 | 0.74360 |
 
 V3 uses a validation-controlled local correction on Birds and Emotions, ranking features for Genbase, Medical and Yeast, and the V2 sparse recipe on Rcv1s2. It preserves explicit zero budgets in the TT cores. [V2 protocol](results/v2/README.md) and [V1 experiments](#v1-linear-benchmark) remain available.
+
+</details>
 
 ## Start here
 
@@ -107,6 +153,10 @@ python tools/prepare_data.py --verify-only
 ```
 
 RAR extraction requires a system libarchive with RAR support. Use `--archive-dir PATH` for local RARs or `--arff-dir PATH` for a directory of original ARFF files. See [data manifest](tools/data_manifest.json) for archive and matrix SHA-256 values and the exact union order for Birds.
+
+### V5 training and verification
+
+See the [V5 reproduction guide](results/v5/README.md#reproduction) for the full training run, 80% refits, randomization controls, optional acceleration and independent audit.
 
 ### V3 training and verification
 
