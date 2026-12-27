@@ -1,4 +1,4 @@
-function [p,h,old]=mlpc_tail_v5(X,Y,Q,V,seed)
+function [p,h,old,raw]=mlpc_tail_v5(X,Y,Q,V,seed)
 %MLPC_TAIL_V5 Compare two low-score corrections on one frozen rank TT.
 % Validation never changes the training counts. Prefer the simpler map on ties.
 if nargin<5,seed=17;end

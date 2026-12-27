@@ -28,6 +28,9 @@ if train,f.width=width;end
 D=D./sqrt(width*f.width');
 W=exp(-4*(D-min(D,[],2)));
 R=(W*f.labels)./sum(W,2);
+% The product and sum may round differently, especially for a singleton.
+% Enforce exact constant averages before the two standardization stages.
+R(:,all(f.labels==1,1))=1;
 if train,f.local=stats(R);end
 R=standardize(R,f.local);
 

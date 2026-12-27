@@ -18,6 +18,7 @@ if train
     end
     Y=full(double(Y));
     mu=(sum(Y,1)-Y)/(f.n-1);
+    constant=all(Y==1,1) | all(Y==0,1);
 end
 Z=zeros(size(X,1),f.l*8);
 for i=1:8
@@ -44,6 +45,11 @@ for i=1:8
         d=sum(inv(R).^2,2); % Exact inverse triangular row norms for PRESS.
         Z(:,ids)=Y-mu-(B(:,1:end-1)-B(:,end).*mu)./d;
         f.dual{i}=B(:,1:end-1)-B(:,end)*mean(Y,1);
+        % A centered constant target is identically zero, also under PRESS.
+        if any(constant)
+            Z(:,ids(constant))=0;
+            f.dual{i}(:,constant)=0;
+        end
     else
         Z(:,ids)=K*f.dual{i};
     end
