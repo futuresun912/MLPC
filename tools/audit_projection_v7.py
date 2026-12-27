@@ -42,9 +42,9 @@ def indexed(path, seeds, stages):
     return data
 
 
-def audit(folder):
-    rows = indexed(folder/'projection.csv', SHARED+NEW, 2)
-    overlap = indexed(folder/'recovery_new.csv', SHARED, 1)
+def audit(folder, shared=SHARED, new=NEW):
+    rows = indexed(folder/'projection.csv', shared+new, 2)
+    overlap = indexed(folder/'recovery_new.csv', shared, 1)
     for key, ref in overlap.items():
         original = {k: v for k, v in rows[key].items() if k not in ('stage', 'is_final')}
         require(original == ref, f'{key} stage 1 differs from recovery_new.csv')
@@ -56,7 +56,7 @@ def audit(folder):
             require(all(x[k] == y[k] for k in x if k not in allowed),
                     f'{s} {p} {penalty} changed endpoints, support or metadata')
     out = []
-    for block, seeds in [('shared', SHARED), ('new', NEW), ('all', SHARED+NEW)]:
+    for block, seeds in [('shared', shared), ('new', new), ('all', shared+new)]:
         for panel in (0, 1, 2):
             for penalty in PENALTIES:
                 ids = [(s, p, penalty) for s in seeds for p in ([panel] if panel else [1, 2])]

@@ -35,9 +35,13 @@ def check(ok, msg):
 
 
 def parse(folder, name, block):
-    n, labels, warm, one, two, cap = PLAN[name]
     with (folder / f'personal_{name}.csv').open(newline='') as f:
         rows = list(csv.DictReader(f))
+    return validate(rows, name, block)
+
+
+def validate(rows, name, block):
+    n, labels, warm, one, two, cap = PLAN[name]
     fits = {}
     for row in rows:
         arm = row.pop('arm')
