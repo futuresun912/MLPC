@@ -2,13 +2,13 @@ function run_variants_v7(out,names,splits,block)
 %RUN_VARIANTS_V7 Matched Table IV variants on one five-split block.
 % Keep validation search space, seeds and representation fixed. Compare
 % each penalty separately. The p=q=2 rows must match V7 Table III.
-% Use 'v8', 'v9' or 'v10' to repeat on five additional splits per block.
+% Use 'v8', 'v9', 'v10' or 'v11' to repeat on five additional splits per block.
 % Their filenames include the block identifier.
 if nargin<1,out=fullfile('rerun','v7');end
 if nargin<2,names={'birds','emotions','genbase'};end
 if nargin<3,splits=1:5;end
 if nargin<4,block='v7';end
-assert(ismember(block,{'v7','v8','v9','v10'}));
+assert(ismember(block,{'v7','v8','v9','v10','v11'}));
 if ischar(names),names={names};end
 folder=fullfile(out,'variants');if ~exist(folder,'dir'),mkdir(folder);end
 root=fileparts(fileparts(mfilename('fullpath')));
