@@ -14,9 +14,13 @@ if size(X,2)~=m.d||size(NX,1)~=size(X,1)||size(NX,2)~=size(m.neighbors,2)||...
     error('MLPC:predict','Invalid query shape, neighborhood size or nonfinite features.');
 end
 n=size(X,1); r=size(m.A,2); s=size(m.B,2); k=min(m.n,k);
+nativeSparse=isfield(m,'nativeSparse') && isequal(m.nativeSparse,true) && ...
+    exist('mlpc_sparse_v11_mex','file')==3;
 if isfield(m,'contraction')
     plan=m.contraction;
-    if n>=128 && isfield(plan,'rows')
+    if nativeSparse && issparse(X) && issparse(plan.transposed)
+        T=mlpc_sparse_v11_mex(plan.transposed,X',0)';
+    elseif n>=128 && isfield(plan,'rows')
         T=zeros(n,r*s);
         for j=1:s
             T(:,(j-1)*r+(1:r))=X(:,plan.rows{j})*plan.coef{j};
@@ -36,17 +40,21 @@ if ~strcmp(m.opt.mode,'global') && any(any(m.B(1:end-1,:)))
         [search,G]=mlpc_weber_geometry(m);
     end
     query=normalize_rows(NX);
-    for start=1:512:n
-        I=start:min(start+511,n);
-        if isfield(m,'contraction') && numel(I)<128
-            sim=full(search*query(I,:)')';
-        else
-            sim=full(query(I,:)*search');
-        end
-        for j=1:k
-            [v,u]=max(sim,[],2);
-            weights(I,j)=max(0,v); ids(I,j)=u;
-            if j<k,sim(sub2ind(size(sim),(1:numel(I))',u))=-inf;end
+    if nativeSparse && issparse(search) && issparse(query) && k<=32
+        [ids,weights]=mlpc_sparse_v11_mex(search,query',double(k));
+    else
+        for start=1:512:n
+            I=start:min(start+511,n);
+            if isfield(m,'contraction') && numel(I)<128
+                sim=full(search*query(I,:)')';
+            else
+                sim=full(query(I,:)*search');
+            end
+            for j=1:k
+                [v,u]=max(sim,[],2);
+                weights(I,j)=max(0,v); ids(I,j)=u;
+                if j<k,sim(sub2ind(size(sim),(1:numel(I))',u))=-inf;end
+            end
         end
     end
     fixed=isfield(m,'fixedWeber') && m.fixedWeber;
