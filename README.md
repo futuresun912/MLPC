@@ -2,6 +2,44 @@
 
 An independent MATLAB implementation of Lin et al., [Multi-Label Personalized Classification via Exclusive Sparse Tensor Factorization](https://doi.org/10.1109/ICDM58522.2023.00049), IEEE ICDM 2023, pp. 398–407. Includes the four ESTF penalties, inductive Weber prediction, the multi-view extension and experiments for Tables III–IV and Figures 3–7.
 
+## V6 benchmark
+
+Across **30 repeated 60/20/20 splits per dataset**, the extended sparse estimators meet **24/24** published Table III MLPC means using example AUC and **23/24** using label AUC. The remaining gap is Medical label AUC, .95500 against .958. The five new splits meet 24/24 means under both definitions. The paper's exact splits and AUC aggregation are unknown. These comparisons use the same scores and decisions for every metric in a fit.
+
+| Dataset | ACC | Example AUC | Macro F1 | Micro F1 | Label AUC |
+|---|---:|---:|---:|---:|---:|
+| Birds | .20338 | .45024 | .40305 | .52270 | .85829 |
+| Emotions | .59871 | .85064 | .69335 | .70589 | .85561 |
+| Genbase | .98963 | .99829 | .72414 | .99017 | .99770 |
+| Medical | .78650 | .98249 | .37887 | .80612 | .95500 |
+| Rcv1s2 | .44678 | .93290 | .35009 | .51325 | .92302 |
+| Yeast | .58231 | .85404 | .51354 | .69808 | .76029 |
+
+V6 improves Medical and Yeast label AUC by .00532 and .00576 versus V5 on identical splits. The [original ESTF solver](src/mlpc_fit.m) remains available. V6 uses additional support constraints, dataset-specific feature maps, score corrections and validation calibration. All 180 fitted cores satisfy the budgets. On reconstructed synthetic data, C support F1 rises from .42632 to .45505 in 70 paired comparisons. Exact recovery and consistent benefits from personalization or exclusive regularization remain open.
+
+[Study and reproduction](results/v6/README.md) · [Means and SDs](results/v6/summary.csv) · [Individual runs](results/v6/fits.csv) · [Controls](results/v6/comparisons.csv) · [Synthetic recovery](results/v6/recovery_summary.csv) · [Fixed-support refit](results/v6/projection_summary.csv) · [Timings](results/v6/cache_speed.csv)
+
+### Quick start
+
+After [data preparation](#reproduction), run from the repository root.
+
+~~~matlab
+setup_mlpc
+test_v6
+test_recovery_v6
+test_projection_v6
+[p,h] = fit_v6('medical',1,'v6');
+d = load('data/medical.mat','X');
+[~,~,T] = v4_split('medical',1,'v6',size(d.X,1));
+infer = compile_v6(p);
+[S,H,parts] = infer(d.X(T,:));
+~~~
+
+For a new split of a supported dataset use `mlpc_train_v6(name,Xtrain,Ytrain,Xval,Yval,seed)` and `predict_v6(p,Xnew)`. Use the same feature order and representation. The default requires no compiler. Numerical checks used GNU Octave 9.4 with single-threaded OpenBLAS. MATLAB R2021a syntax was checked statically.
+
+<details>
+<summary>V5 benchmark and usage</summary>
+
 ## V5 results
 
 The six Table III datasets each have 25 repeated 60/20/20 splits. V5 exceeds all 24 published MLPC means with example-wise AUC. With label-wise AUC it reaches 22 of 24. The two remaining gaps are Medical (.94811 vs .958) and Yeast (.75456 vs .758). The paper's AUC convention and exact splits are unavailable. V5 extends the [original ESTF implementation](src/mlpc_fit.m) with constrained supports, supervised feature maps and calibrated decisions.
@@ -34,9 +72,11 @@ infer = compile_v5(p);
 
 For new data with the same representation use `mlpc_train_v5(name,Xtrain,Ytrain,Xval,Yval,seed)` and `predict_v5(p,Xnew)`. Optional acceleration includes packed sparse prediction on Rcv1s2 and a local MEX build for Yeast. The default requires no compiler. Measurements use GNU Octave 9.4 with single-threaded OpenBLAS. MATLAB R2021a syntax was checked statically.
 
+</details>
+
 ## Earlier versions
 
-[Version 4](results/v4/README.md) · [Version 3](results/v3/README.md) · [Version 2](results/v2/README.md)
+[Version 5](results/v5/README.md) · [Version 4](results/v4/README.md) · [Version 3](results/v3/README.md) · [Version 2](results/v2/README.md)
 
 <details>
 <summary>V4 benchmark and usage</summary>
