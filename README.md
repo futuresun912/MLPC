@@ -2,7 +2,24 @@
 
 An independent MATLAB implementation of Lin et al., [Multi-Label Personalized Classification via Exclusive Sparse Tensor Factorization](https://doi.org/10.1109/ICDM58522.2023.00049), IEEE ICDM 2023, pp. 398–407. Includes the four ESTF penalties, inductive Weber prediction, the multi-view extension and experiments for Tables III–IV and Figures 3–7.
 
-The single-view linear model cleared the 24 published MLPC means on five new random splits under an **example-wise AUC** convention. Substituting macro label AUC gives **20/24**. The paper gives no split indices or precise AUC aggregation rule. Treat these as numerical comparisons across protocols. Several stronger claims have only partial support. See [evidence and limitations](#what-the-experiments-support).
+**V3 results.** On six datasets, all 24 published MLPC means in Table III are exceeded using example-wise AUC in each of three sets of five holdouts. With label-wise AUC the counts are 21, 22 and 22 out of 24. The paper does not specify its AUC aggregation or release the original split indices. Treat the comparisons as descriptive. Full sparse support recovery and universal gains from personalization remain unconfirmed.
+
+[Methods and limitations](results/v3/README.md) · [Per-split results](results/v3/summary.csv) · [Ablations](results/v3/comparisons.csv) · [Synthetic recovery](results/v3/recovery_summary.csv) · [Timing](results/v3/speed.csv)
+
+## V3 benchmark
+
+Averages across the 15 repeated splits. The datasets overlap across splits. Each reported row uses one fixed recipe and all metrics on a split come from the same predictor. The primary results exclude the auxiliary Medical dictionary and the separate 80% refits.
+
+| Dataset | ACC | Example AUC | Macro F1 | Micro F1 | Label AUC |
+|---|---:|---:|---:|---:|---:|
+| Birds | 0.20156 | 0.45321 | 0.40577 | 0.51197 | 0.86187 |
+| Emotions | 0.56348 | 0.83798 | 0.67318 | 0.68050 | 0.83886 |
+| Genbase | 0.99108 | 0.99844 | 0.73562 | 0.99184 | 0.99732 |
+| Medical | 0.78707 | 0.97495 | 0.38313 | 0.80658 | 0.92843 |
+| Rcv1s2 | 0.44470 | 0.93185 | 0.35366 | 0.51023 | 0.92466 |
+| Yeast | 0.57153 | 0.84791 | 0.49900 | 0.68935 | 0.74360 |
+
+V3 uses a validation-controlled local correction on Birds and Emotions, ranking features for Genbase, Medical and Yeast, and the V2 sparse recipe on Rcv1s2. It preserves explicit zero budgets in the TT cores. [V2 protocol](results/v2/README.md) and [V1 experiments](#v1-linear-benchmark) remain available.
 
 ## Start here
 
@@ -11,6 +28,10 @@ Run from the repository root. The demo and tests need no dataset downloads, Pyth
 ```matlab
 setup_mlpc
 test_mlpc
+test_sparse
+test_residual
+test_rank_v3
+test_speed
 [pipeline, metrics] = demo_mlpc();
 ```
 
@@ -18,6 +39,16 @@ For your own matrices, each row represents one sample. X is real-valued and Y is
 
 ```matlab
 setup_mlpc
+% V2 requires at least four labels. Keep sparse text matrices sparse.
+opt = struct('r2',10,'lambda1',.01,'lambda2',.1,'max_iter',30);
+[pipeline,history,validation] = mlpc_sparse_train(Xtrain,Ytrain,Xval,Yval,opt);
+[scores,decisions,parts] = mlpc_sparse_infer(pipeline,Xtest);
+metrics = mlpc_metrics(Ytest,scores,decisions);
+```
+
+For the original unconstrained ESTF solver and its selector decomposition, use
+
+```matlab
 options = struct('r1',size(Ytrain,2),'r2',10,'lambda1',.01,'lambda2',.1);
 [pipeline, history, validation] = mlpc_train(Xtrain,Ytrain,Xval,Yval,options);
 [scores, decisions, parts] = mlpc_infer(pipeline,Xtest);
@@ -41,6 +72,64 @@ python tools/prepare_data.py --verify-only
 
 RAR extraction requires a system libarchive with RAR support. Use `--archive-dir PATH` for local RARs or `--arff-dir PATH` for a directory of original ARFF files. See [data manifest](tools/data_manifest.json) for archive and matrix SHA-256 values and the exact union order for Birds.
 
+### V3 training and verification
+
+~~~matlab
+setup_mlpc
+[p,h] = fit_v3('emotions',1,'main');
+% For new feature rows with the same column order
+% [scores,labels,parts] = predict_v3(p,Xnew);
+% Reproduce all V3 blocks and diagnostics in a separate directory
+reproduce_v3('rerun/v3')
+~~~
+
+~~~bash
+python tools/summarize_v3.py rerun/v3
+python tools/audit_joint.py --directory rerun/v3
+python tools/audit_rank.py --directory rerun/v3
+python tools/audit_terms_v3.py --directory rerun/v3
+~~~
+
+For the saved public CSVs, use `python tools/summarize_v3.py` without arguments. See the [V3 guide](results/v3/README.md) for the 60/20/20 protocol, independent controls and checks for previous releases.
+
+### V2 constrained training
+
+```matlab
+setup_mlpc
+% Refit a selected configuration, without using saved predictions.
+[p,h] = refit_sparse('emotions',1);
+% Repeat a search on one dataset, or reproduce the full experiment.
+run_sparse_benchmark('birds',1:5,'scratch_run/v2')
+reproduce_sparse('rerun/v2')
+```
+
+```bash
+python tools/summarize_sparse.py rerun/v2
+python tools/audit_sparse.py --directory rerun/v2
+python tools/audit_sparse.py --directory rerun/v2/extra --protocol protocol/extra
+```
+
+To rebuild the public tables without any data download, run `python tools/summarize_sparse.py`. The audits need saved predictions from a full rerun or the private distribution.
+
+### V2 results
+
+Means on the first five splits, using one selected configuration per split for every metric. Thresholds are calibrated on validation data. See [split values, SDs, targets and deltas](results/v2/summary.csv).
+
+| Dataset | ACC | Example AUC | Macro F1 | Micro F1 | Label AUC |
+|---|---:|---:|---:|---:|---:|
+| Birds | 0.19330 | 0.44579 | 0.41893 | 0.50871 | 0.85281 |
+| Emotions | 0.54457 | 0.82054 | 0.65718 | 0.66220 | 0.82216 |
+| Genbase | 0.99217 | 0.99742 | 0.71543 | 0.99290 | 0.98901 |
+| Medical | 0.79175 | 0.97755 | 0.36989 | 0.80974 | 0.92617 |
+| Rcv1s2 | 0.44449 | 0.93279 | 0.36550 | 0.50782 | 0.92572 |
+| Yeast | 0.56587 | 0.84723 | 0.48828 | 0.68565 | 0.73193 |
+
+- **Predictions.** The linear-only track also passes 24/24 comparisons on the first set and 23/24 on the second. The broader search includes optional kernel maps and a novelty fallback. It excludes external term associations. With label AUC, the shortfalls are Genbase, Medical and Yeast. The four penalty variants clear all 48 published Table IV means using example AUC, including 12 entries shared with Table III.
+- **Sparsity.** Across 60 selected fits, the minimum fractions of exact zeros among active rows were 75.00% in A, 70.00% in B and 79.93% in C. These are aggregate budgets adapted from Fig. 3. For kernel features the C groups belong to the transformed space. On simulated data, even after aligning the latent components, many feature positions remain misidentified.
+- **Interpretation.** Independent retuning on Birds, Emotions and Genbase yields 9/12 wins against local-only, 4/12 against global-only and 5/12 against matched ridge. These are descriptive counts. V2 adds constraints to the paper's objective. Keep the original solver below for experiments on the penalty alone.
+
+### Original V1 reproduction
+
 ```matlab
 setup_mlpc
 % Refit just one previously selected linear model and return a reusable pipeline.
@@ -58,9 +147,9 @@ python tools/audit_predictions.py --directory rerun/main
 
 To inspect shipped aggregate results use `python tools/summarize.py`. In a distribution with saved predictions run `python tools/audit_predictions.py` and optionally `test_refit` in the same numerical environment. The latter retrains split 1 on all six datasets. Floating-point differences in SVD bases, BLAS and random initialization can change a nonconvex fit across platforms.
 
-## Linear benchmark
+## V1 linear benchmark
 
-Five test means and sample standard deviations. One model and one threshold rule per split cover all four metrics. The alternative label-wise AUC is shown separately.
+Means and sample standard deviations over five tests. V1 clears 24/24 targets by example AUC and 20/24 by label AUC. One model and one threshold rule per split cover all four metrics. The alternative label-wise AUC is shown separately.
 
 | Dataset | ACC | Example AUC | Macro F1 | Micro F1 | Label AUC |
 |---|---:|---:|---:|---:|---:|
@@ -75,7 +164,7 @@ Five test means and sample standard deviations. One model and one threshold rule
 
 Each split uses 60% train / 20% validation / 20% test. Model initialization and preprocessing use the training rows. Validation selects parameters and decision rules without refitting. Results use five fixed permutations, a short candidate list, ridge warm starts and explicit iteration budgets. Every linear winner reached its iteration cap. Table III used a grid and a cap of 1000. The original baseline methods were not rerun. The smallest gain is Genbase AUC at about +.0020. No statistical superiority is inferred from differences in rounded published means.
 
-## Method and efficiency
+## V1 method and efficiency
 
 The effective label, sample and feature factors are `A` (L × r1), `B` ((N+1) × r2) and `C` (D × r1r2). The last sample row holds the global vector. Reshaping the i-th row of XC in column-major order gives the r1 × r2 matrix Mᵢ. The predicted training column is A Mᵢ (Bᵢ + Bₙ₊₁)ᵀ. Computing XC together and contracting the sample coefficients avoids an L × D × (N+1) tensor and all Kronecker design matrices. A sparse multiply costs O(nnz(X) r1 r2). The remaining forward work costs O(N r1 r2 + N L r1).
 
@@ -83,7 +172,7 @@ The solver minimizes Eq. 14 after eliminating the auxiliary selectors analytical
 
 For a new sample, five neighbors are ranked by cosine similarity. Negative weights are clipped and no positive mass gives the global prediction. The modified Weiszfeld solver uses the Gram matrix induced by the full coefficient matrices, preserving their Frobenius geometry in r2 dimensions. The implementation retains training features for neighbor search. Core parameter ratios exclude these features and working memory.
 
-## What the experiments support
+## V1 evidence and limitations
 
 - **Integration.** [Matched controls](results/ablations.csv) retrain global-only, local-only, joint, squared Frobenius and three alternative p,q variants on Birds, Emotions and Genbase. Joint beats global in 12/12 and local in 9/12 mean comparisons. The exceptions are Birds AUC and Micro F1, and Genbase AUC. At p=q=2 the method is strictly best in five and tied best in three of the 12 variant comparisons.
 - **Personalization.** [Long-run diagnostics](results/diagnostics.csv) permute only the training-local coefficients 20 times per split. The original pairing improves mean example AUC against the shuffled version on Birds and Emotions. The effect is negligible on Genbase. Removing the local term after fitting sometimes improves AUC. This intervention differs from retraining a global-only model.
