@@ -1,0 +1,6 @@
+block,split,rows,reference_cpu_s,optimized_cpu_s,ratio,max_abs_feature_error,max_abs_neighbor_error,identical_state
+main,1,1450,5.666916,3.767186,1.50428356869,0,0,1
+main,2,1450,4.997674,4.160315,1.20127298053,0,0,1
+main,3,1450,4.916261,3.540793,1.38846326233,0,0,1
+main,4,1450,4.980556,3.48038,1.4310379901,0,0,1
+main,5,1450,4.913382,3.536827,1.38920620093,0,0,1
