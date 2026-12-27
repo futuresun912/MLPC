@@ -1,10 +1,12 @@
-function run_personal_v7(out,names,splits,block)
+function run_personal_v7(out,names,splits,block,transfer)
 %RUN_PERSONAL_V7 Refit all Fig. 4 variants with one common linear recipe.
 % setup_mlpc; run_personal_v7('rerun/v7')
 % python tools/audit_personal_v7.py --directory rerun/v7
 % The three models get the same data, training seed, bounds, budget and
 % calibration grid. First V2 linear candidate for every dataset, no search.
 % For the additional joint interventions the joint decision rule is frozen.
+% A fifth argument opts into the V8 leave-self-out objective.
+if nargin<5,transfer=0;end
 if nargin<1,out=fullfile('rerun','v7');end
 if nargin<2,names={'birds','emotions','genbase','medical','yeast','rcv1s2'};end
 if nargin<3,splits=1:5;end
@@ -26,7 +28,7 @@ for key=reshape(names,1,[])
     for j=reshape(splits,1,[])
         [I,J,T]=v4_split(name,j,block,size(data.X,1));
         opt=struct('r2',10,'warm_lambda',a(2),'lambda1',a(3),'lambda2',a(4),...
-            'max_iter',a(5),'local_scale',a(6),'seed',16+j,'penalty','exclusive','p',2,'q',2);
+            'max_iter',a(5),'local_scale',a(6),'seed',16+j,'penalty','exclusive','p',2,'q',2,'transfer',transfer);
         fit=cell(1,3);history=fit;modes={'joint','global','local'};
         for k=1:3
             opt.mode=modes{k};

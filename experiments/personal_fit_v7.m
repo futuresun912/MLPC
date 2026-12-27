@@ -6,20 +6,13 @@ function [z,h]=personal_fit_v7(X,Y,Q,V,T,opt)
 % include 20 deterministic permutations, a pooled replacement and a drop.
 % Test codes are permuted only for this negative control. There is no
 % novelty correction, ancillary prediction head or gain fitting here.
-Y=full(double(Y));V=full(double(V));
 assert(ismember(opt.mode,{'joint','global','local'}));
-cfg=struct('bias',1,'text',issparse(X),'transform',1);
-if cfg.text,cfg.bias=.1;end
-[Z,N,cfg]=mlpc_features(X,cfg);[val,NV]=mlpc_features(Q,cfg);
-[m,h]=mlpc_sparse_fit(Z,Y,N,opt);
+if ~isfield(opt,'transfer'),opt.transfer=0;end
+if ~isfield(opt,'warm_lambda'),opt.warm_lambda=1;end
+[p,h]=mlpc_personal_v8(X,Y,Q,V,opt);
+m=p.model;cfg=p.features;rule=p.rule;quality=p.validation_score;
 assert(all(isfinite(h.objective)) && all(diff(h.objective)<=1e-10*max(1,h.objective(1:end-1))));
-m.fixedWeber=true; % Use 64 updates independent of query batch composition.
-if ~strcmp(opt.mode,'global')
-    [centers,G]=mlpc_weber_geometry(m);
-    m.weberCache=struct('centers',centers,'gram',G);
-end
-vs=mlpc_predict(m,val,NV,5);
-[rule,quality]=mlpc_calibrate(Y,vs,V);
+if ~strcmp(opt.mode,'global'),G=m.weberCache.gram;end
 [test,NT]=mlpc_features(T,cfg);[S,parts]=mlpc_predict(m,test,NT,5);
 cores={m.A,m.B,m.C};
 within=1-cellfun(@(a)nnz(a)/max(1,nnz(any(a,2))*size(a,2)),cores);
@@ -47,7 +40,7 @@ if strcmp(opt.mode,'joint')
     % Preserve every query's features and the entire marginal distribution
     % of effective coefficients, changing only which query gets which code.
     rng0=rng;restore=onCleanup(@()rng(rng0)); %#ok<NASGU>
-    rng(130000+opt.seed,'twister');
+    rng(130000+m.opt.seed,'twister');
     z.random=zeros([size(S) 20]);
     for t=1:20
         z.random(:,:,t)=score(B(randperm(size(B,1)),:));
