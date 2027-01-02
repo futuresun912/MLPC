@@ -1,31 +1,73 @@
 # MLPC and MVMLPC
 
-Two MATLAB and GNU Octave implementations of multi-label personalized classification. Both learn a shared classifier and an individual component for each training example. Choose the method by how your features are organized.
+MATLAB and GNU Octave implementations of two methods for multi-label personalized classification. Each combines a shared predictor with an individual correction. Choose MLPC for one feature matrix or MVMLPC for several views of the same examples.
 
-| Method | Input | Paper |
-| --- | --- | --- |
-| [MLPC](MLPC) | One feature matrix | [Lin et al., ICDM 2023](https://doi.org/10.1109/ICDM58522.2023.00049) |
-| [MVMLPC](MVMLPC) | Aligned feature matrices, one per view | [Fei et al., KAIS 2025](https://doi.org/10.1007/s10115-025-02449-8) |
+| | [MLPC · ICDM 2023](MLPC/) | [MVMLPC · KAIS 2025](MVMLPC/) |
+|---|---|---|
+| Input | One matrix `X` | Aligned views `{X1, X2, ...}` |
+| Model | Exclusive sparse tensor factorization | Tensor train (TT), tensor ring (TR) or CP |
+| Fit | [mlpc_pipeline](src/mlpc_pipeline.m) | [mvmlpc_train](MVMLPC/src/mvmlpc_train.m) |
+| Predict | [mlpc_infer](src/mlpc_infer.m) | [mvmlpc_apply](MVMLPC/src/mvmlpc_apply.m) |
+| Demo | [demo_icdm](MLPC/demo_icdm.m) | [demo_kais](MVMLPC/demo_kais.m) |
 
 ## Quick start
 
-Run from the repository root. Both demos generate synthetic data locally and hold out separate validation and test sets. No downloads or compiler are required.
+Run from the repository root. The demos create synthetic data locally with separate training, validation and test rows. No downloads, toolboxes or compiler are required.
 
-~~~matlab
+```matlab
 setup_mlpc
-demo_icdm           % Single-view ESTF
-demo_kais('TT')     % Multi-view tensor train
-~~~
+demo_icdm
+demo_kais('TT')     % Also accepts 'TR' and 'CP'
+run_tests           % Both methods, tested with GNU Octave 9.4
+```
 
-For multi-view learning, choose `'TT'`, `'TR'` or `'CP'`. To try the optional validation-selected transfer model, run `demo_transfer('TR')`.
+## Your data
 
-## Using your data
+Use one row per example. Keep row order aligned across views and supply binary labels with one column per class. Fit on training and validation rows only.
 
-Each row is one example. Keep the row order aligned across views and use binary label matrices. The guides include training and prediction examples and BibTeX for each paper.
+```matlab
+% Xtrain, Xval and Xtest are cell arrays for MVMLPC.
+model = mvmlpc_train(Xtrain, Ytrain, Xval, Yval, struct('format','TT'));
+[scores, labels] = mvmlpc_apply(model, Xtest);
+metrics = mlpc_metrics(Ytest, scores, labels);
+```
 
-- [MLPC guide](MLPC/README.md) covers the linear pipeline and the four exclusive penalties.
-- [MVMLPC guide](MVMLPC/README.md) covers the three tensor formats, code transfer and optional native acceleration.
+See the [MLPC guide](MLPC/README.md) for custom ranks and penalties. The [MVMLPC guide](MVMLPC/README.md) covers geometric-median prediction, optional ridge transfer and fitting all three tensor formats together. Run `demo_transfer('TR')` to try the ridge extension.
 
-Run `test_icdm` and `test_kais` after setup to check both implementations. The single-view and shared routines live in [src](src). The KAIS implementation lives in [MVMLPC/src](MVMLPC/src). The older [multiview](multiview) module remains available for earlier benchmarks.
+## Citation
 
-The [MLPC V11 reproduction guide](https://github.com/futuresun912/MLPC/tree/92b642e8df0594c1c4d491d9b6d3877198ea8690) covers the earlier pipelines, data preparation and results. The original `demo_mlpc` and `run_v11` commands remain available.
+Please cite the paper for the method you use. [Download both BibTeX entries](CITATIONS.bib).
+
+- **MLPC** · Lin et al. [Multi-Label Personalized Classification via Exclusive Sparse Tensor Factorization](https://doi.org/10.1109/ICDM58522.2023.00049). ICDM 2023, 398–407.
+- **MVMLPC** · Fei et al. [Multi-view multi-label personalized classification via generalized exclusive sparse tensor factorization](https://doi.org/10.1007/s10115-025-02449-8). Knowledge and Information Systems 67, 8023–8057 (2025).
+
+<details>
+<summary>Copy BibTeX</summary>
+
+```bibtex
+@inproceedings{lin2023mlpc,
+  author    = {Lin, Weijia and Wang, Jiankun and Sun, Lu and Kudo, Mineichi and Kimura, Keigo},
+  title     = {Multi-Label Personalized Classification via Exclusive Sparse Tensor Factorization},
+  booktitle = {2023 IEEE International Conference on Data Mining (ICDM)},
+  pages     = {398--407},
+  year      = {2023},
+  doi       = {10.1109/ICDM58522.2023.00049},
+  url       = {https://doi.org/10.1109/ICDM58522.2023.00049}
+}
+
+@article{fei2025mvmlpc,
+  author  = {Fei, Luhuan and Lin, Weijia and Wang, Jiankun and Sun, Lu and Kudo, Mineichi and Kimura, Keigo},
+  title   = {Multi-view multi-label personalized classification via generalized exclusive sparse tensor factorization},
+  journal = {Knowledge and Information Systems},
+  volume  = {67},
+  number  = {9},
+  pages   = {8023--8057},
+  year    = {2025},
+  doi     = {10.1007/s10115-025-02449-8},
+  url     = {https://doi.org/10.1007/s10115-025-02449-8}
+}
+```
+
+</details>
+
+The [earlier research snapshot](https://github.com/futuresun912/MLPC/tree/fd1a744973987f4609c5eff716d3cdbd2d6edda2) includes the V11 benchmark instructions and results.
