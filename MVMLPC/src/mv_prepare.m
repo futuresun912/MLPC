@@ -16,7 +16,7 @@ for i=1:numel(X)
         'proj',[],'clip',false,'landmarks',[],'white',[],'offset',[]);
     if strcmp(mode,'press')
         [W,~,m.press]=mv_yeast_features(A,struct(),Y);
-        m.kind='press';m.rms=norm(W,'fro')/sqrt(n);Z={[W/m.rms,ones(n,1)]};maps={m};
+        m.kind='press';m.rms=max(1e-10,norm(W,'fro')/sqrt(n));Z={[W/m.rms,ones(n,1)]};maps={m};
         if numel(X)~=1,error('MV:press','Only the single-view Yeast order is supported.');end
         return
     elseif strcmp(mode,'lift') && issparse(A)

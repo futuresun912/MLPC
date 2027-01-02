@@ -1,6 +1,6 @@
 function p=mvmlpc_compile(m,tiled,batch)
 %MVMLPC_COMPILE Freeze a calibrated ridge or global model for inference.
-% Use mvmlpc_infer(p,Q) only. Compression is one-way, so retain the original
+% Predict with mvmlpc_infer(p,Q). Compression is one-way, so retain the original
 % model for diagnostic scores, refitting, recalibration or pruning.
 % Pass true as the second argument to allow the optional BLAS tile kernel.
 % Pass true for tiled and batch to fuse PRESS code transfer with the view
@@ -10,6 +10,9 @@ if nargin<2,tiled=false;end
 if nargin<3,batch=false;end
 validateattributes(batch,{'logical'},{'scalar'});
 validateattributes(tiled,{'logical'},{'scalar'});
+if isfield(m,'kind') && strcmp(m.kind,'compiled')
+    error('MV:compiled','Model is already compiled. Use mvmlpc_infer for predictions.');
+end
 if ~isstruct(m) || ~isfield(m,'opt') || isempty(m.rule) || ...
         ~(isfield(m,'codeMap') || strcmp(m.opt.part,'global'))
     error('MV:compile','Expected a calibrated ridge or global model.');

@@ -5,7 +5,8 @@ function [best,info]=mvmlpc_prune(p,Q,V)
 % Supply the same held-out validation set used for calibration, never a test
 % set or rows included in a refit. Only packed F entries can change. Model
 % fields parameters/nonzeros still refer to the original, full training fit.
-if ~isfield(p,'codeMap') || ~strcmp(p.opt.transfer,'ridge') || ...
+if (isfield(p,'kind') && strcmp(p.kind,'compiled')) || ...
+        ~isfield(p,'codeMap') || ~strcmp(p.opt.transfer,'ridge') || ...
         ~isempty(p.X) || size(p.F{end},1)~=1 || isempty(p.rule)
     error('MV:prune','Expected a calibrated, packed ridge model.');
 end

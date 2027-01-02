@@ -1,4 +1,4 @@
-function [p,info,controls]=mv_path_select(m,D,Z,V,usePairs)
+function [p,info,controls]=mv_path_select(m,D,Z,V,usePairs,features)
 %MV_PATH_SELECT Calibrate a PRESS model on transformed validation views.
 % Internal helper. Use mvmlpc_train_path with raw aligned views.
 if nargin<5,usePairs=true;end
@@ -10,9 +10,9 @@ end
 o=m.opt;
 grid=unique([o.codeRidge .1 .01 .001 .3],'stable');
 [B,H]=mv_path_targets(m);
-[K,t]=mv_response_features(features(D.X),D.warm,true,D.warm.pressShift);
-A=mv_response_features(features(Z),t);
-maps=mv_code_path(K,[B H],grid);
+if nargin<6,features=mv_path_features(D,Z);end
+t=features.response;A=features.validation;
+maps=mv_code_path(features.K,[B H],grid);
 r=size(B,2);
 [G,~,T]=mv_forward(Z,m.F,m.shape,repmat(m.F{end}(end,:),size(V,1),1));
 residual=V-G;
@@ -62,11 +62,6 @@ if nargout>2
         controls.plain=calibrate(m,D.Y,V,G,plainLocal,basis,C);
     end
 end
-end
-
-function X=features(Z)
-views=cellfun(@(z)z(:,1:end-1),Z,'UniformOutput',false);
-X=horzcat(views{:});
 end
 
 function a=combine(a,t,r,x)

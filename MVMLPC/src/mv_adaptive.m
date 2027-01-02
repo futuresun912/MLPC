@@ -38,13 +38,7 @@ for r=rho
         if native
             [N,T,P,U]=mlpc_counts_v11_mex(M,V,threshold,force);
         else
-            N=zeros(n,k);T=N;P=zeros(d,k);U=P;
-            for h=1:k
-                H=mv_decide(M,struct('threshold',grid(h),'atleastone',force));
-                hit=H.*V;
-                N(:,h)=sum(H,2);T(:,h)=sum(hit,2);
-                P(:,h)=sum(H,1)';U(:,h)=sum(hit,1)';
-            end
+            [N,T,P,U]=mv_grid_counts(M,V,grid,force);
         end
         acc=mean(T./max(1,row+N-T),1);
         macro=mean(2*U./max(1,col+P),1);

@@ -1,9 +1,18 @@
 function [S,H]=mvmlpc_predict_fast(m,Q,fast)
-%MVMLPC_PREDICT_FAST Stream the readout of a fitted or packed model.
+%MVMLPC_PREDICT_FAST Stream the readout of a fitted, packed or frozen model.
 % [S,H]=mvmlpc_predict_fast(m,Q) returns scores and calibrated decisions.
 % fast=false disables the optional new kernel and cosine shortcuts only.
-% Use mvmlpc_apply for separate global, local and coefficient diagnostics.
+% Frozen predictors use mvmlpc_infer, with strict mode when fast=false.
+% For full or packed models, mvmlpc_apply also provides diagnostics.
 if nargin<3,fast=true;end
+if isfield(m,'kind') && strcmp(m.kind,'compiled')
+    if nargout>1
+        [S,H]=mvmlpc_infer(m,Q,~fast);
+    else
+        S=mvmlpc_infer(m,Q,~fast);
+    end
+    return
+end
 Z=mv_transform(Q,m.maps,fast);
 n=size(Z{1},1);
 base=m.F{end}(end,:);

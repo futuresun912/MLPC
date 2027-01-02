@@ -2,9 +2,10 @@ function [ids,w] = mv_neighbors(X,Q,k,fast,fuse)
 %MV_NEIGHBORS Top k training rows under the product of per-view cosines.
 % Rows in each cell must correspond. Zero-norm vectors have cosine zero.
 % Rank before clipping. Earlier rows win ties. Zero mass means global only.
-% Set fast=false for the full stable sort from the V10 cached predictor.
+% fast=false uses a full stable sort. With fast=true use the optional
+% cosine kernel by default. Pass fuse=false to use array operations.
 if nargin<4, fast=true; end
-if nargin<5, fuse=false; end
+if nargin<5, fuse=true; end
 cosine=fast && fuse && exist('mv_cosine_mex','file')==3;
 if ~iscell(X)||~iscell(Q)||isempty(X)||numel(X)~=numel(Q)
     error('MVMLPC:neighbors','Supply the same number of training and query views.');
@@ -27,13 +28,19 @@ for v=1:V
     if any(~isfinite(xn{v})) || any(~isfinite(qn{v}))
         error('MVMLPC:neighbors','Features must have finite row norms.');
     end
+    % Mark zero norms once per row. A denominator involving any such
+    % row is +Inf, including the case where both norms are zero.
+    if fast && ~cosine
+        xn{v}(xn{v}==0)=Inf;
+        qn{v}(qn{v}==0)=Inf;
+    end
 end
 batch=max(1,floor(1e6/N));
 native=fast && k<=32 && exist('mv_topk_mex','file')==3;
 cross=fast && exist('mv_cross_mex','file')==3;
 for first=1:batch:nq
     rows=first:min(nq,first+batch-1); m=numel(rows);
-    S=ones(m,N);
+    if cosine || ~fast,S=ones(m,N);end
     for v=1:V
         if cross && issparse(Q{v}) && issparse(X{v})
             dotBlock=mv_cross_mex(Q{v}(rows,:),X{v});
@@ -42,6 +49,10 @@ for first=1:batch:nq
         end
         if cosine
             S=mv_cosine_mex(S,dotBlock,qn{v}(rows),xn{v});
+        elseif fast
+            den=qn{v}(rows)*xn{v};
+            if v==1,S=dotBlock./den;else,S=S.*(dotBlock./den);end
+            clear den
         else
             den=qn{v}(rows)*xn{v}; den(den==0)=Inf;
             S=S.*(dotBlock./den);
@@ -62,6 +73,7 @@ for first=1:batch:nq
         [s,ix]=sort(S,2,'descend');
         s=s(:,1:k); ix=ix(:,1:k);
     end
+    clear S
     ids(rows,:)=ix;
     s=max(0,s); total=sum(s,2); total(total==0)=1;
     w(rows,:)=bsxfun(@rdivide,s,total);

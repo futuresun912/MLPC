@@ -3,6 +3,7 @@ function [S,H]=mvmlpc_infer(p,Q,strict)
 % The optional one-exp kernel can differ by roundoff near decision ties.
 % Pass strict=true to use the reference two-exp kernel and disable batching.
 if nargin<3,strict=false;end
+validateattributes(strict,{'logical'},{'scalar'});
 if ~isfield(p,'kind') || ~strcmp(p.kind,'compiled')
     error('MV:infer','Use mvmlpc_compile before inference.');
 end

@@ -28,9 +28,7 @@ for tag={'TT','TR','CP'}
 end
 if refit
     clear D Z m
-    X=mv_views(X);Q=mv_views(Q);
-    A=cellfun(@(x,y)[x;y],X,Q,'UniformOutput',false);
-    sample=cellfun(@(x)x(1,:),X,'UniformOutput',false);
+    [A,sample]=mv_refit_views(X,Q);
     [D,~]=mv_design(A,[full(double(Y));full(double(V))],sample,o);
     for tag={'TT','TR','CP'}
         key=tag{1};o.format=key;

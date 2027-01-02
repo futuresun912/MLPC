@@ -3,6 +3,9 @@ function [D,Zval]=mv_design(X,Y,Q,o)
 % Select regularization by generalized cross-validation in the training set.
 old=rng;guard=onCleanup(@()rng(old)); %#ok<NASGU>
 rng(o.seed,'twister');
+if ~(isnumeric(Y)||islogical(Y)) || ~ismatrix(Y)
+    error('MV:labels','Training labels must be a binary matrix.');
+end
 Y=full(double(Y));[X,n]=mv_views(X);
 if ~isreal(Y)||isempty(Y)||size(Y,1)~=n||any(Y(:)~=0 & Y(:)~=1)
     error('MV:labels','Expected matching binary labels.');end

@@ -17,11 +17,7 @@ for rho=[0 .3 .6 .85]
         if exist('mlpc_counts_v11_mex','file')==3
             [N,T,P,U]=mlpc_counts_v11_mex(M,V,repmat(grid,numel(frequency),1),force);
         else
-            N=zeros(size(V,1),numel(grid));T=N;P=zeros(numel(frequency),numel(grid));U=P;
-            for k=1:numel(grid)
-                H=mv_decide(M,struct('threshold',grid(k),'atleastone',force));
-                N(:,k)=sum(H,2);T(:,k)=sum(H.*V,2);P(:,k)=sum(H,1)';U(:,k)=sum(H.*V,1)';
-            end
+            [N,T,P,U]=mv_grid_counts(M,V,grid,force);
         end
         acc=mean(T./max(1,sum(V,2)+N-T),1);
         macro=mean(2*U./max(1,sum(V,1)'+P),1);

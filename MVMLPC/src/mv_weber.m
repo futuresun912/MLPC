@@ -12,13 +12,23 @@ if ~ismatrix(B)||~ismatrix(ids)||~isequal(size(M),[r,r])||~isequal(size(w),[n k]
     error('MVMLPC:weber','Invalid coefficients, metric, indices or weights.');
 end
 B=full(double(B)); M=full(double(M)); ids=full(double(ids)); w=full(double(w));
-[U,D]=eig((M+M')/2);
-R=U*diag(sqrt(max(0,diag(D))));
 local=zeros(n,r); steps=zeros(n,1);
 if n==0, return; end
 % The public routine accepts unnormalized weights as well.
 total=sum(w,2);
 if any(~isfinite(total)), error('MVMLPC:weber','Weight sum must be finite.'); end
+% A singleton is already an optimal vertex, even for a singular metric.
+% Zero-mass rows contribute no local term. Keep the reference path intact.
+if fast
+    if ~any(total),return;end
+    if k==1
+        active=total>0;
+        local(active,:)=B(ids(active),:);
+        return
+    end
+end
+[U,D]=eig((M+M')/2);
+R=U*diag(sqrt(max(0,diag(D))));
 rescale=total>0 & abs(total-1)>8*eps;
 if any(rescale), w(rescale,:)=bsxfun(@rdivide,w(rescale,:),total(rescale)); end
 if fast && exist('mv_weber_mex','file')==3
