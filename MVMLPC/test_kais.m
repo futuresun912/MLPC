@@ -30,4 +30,5 @@ test_structure7();
 test_solver_speed();
 test_code_path();
 test_path();
+test_shared_path();
 end

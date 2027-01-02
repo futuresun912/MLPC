@@ -1,56 +1,67 @@
 # MVMLPC
 
-MATLAB and GNU Octave implementation of **Multi-View Multi-Label Personalized Classification via Generalized Exclusive Sparse Tensor Factorization** ([Fei et al., KAIS 2025](https://doi.org/10.1007/s10115-025-02449-8)).
+[Fei et al., KAIS 2025](https://doi.org/10.1007/s10115-025-02449-8) combine shared and individual classifiers through multi-view tensor factorization. This implementation supports tensor train (`TT`), tensor ring (`TR`) and canonical polyadic (`CP`) formats.
 
-The model combines a shared predictor with an individual code for each example. It supports tensor train (TT), tensor ring (TR) and CP. The default estimates individual codes with a geometric median. An optional ridge map predicts them directly from the input views.
+## Run the examples
 
-## Quick start
+Run from the repository root in MATLAB or GNU Octave. Each demo generates two views and five labels with the same fixed 60/20/20 split. The scores illustrate API usage.
 
-Run these commands from the repository root. Both demos generate the same two views and five labels locally. They use a fixed 60/20/20 split and need no downloads or compiler.
+```matlab
+setup_mlpc
+demo_kais('TT')            % Geometric-median transfer
+demo_transfer('TR')        % Ridge transfer, no pair correction
+demo_transfer('CP',true)   % Ridge transfer with pair correction
+test_kais                  % Offline regression tests
+```
 
-~~~matlab
-addpath('MVMLPC')
-demo_kais('TT')            % Original geometric-median transfer
-demo_transfer('TR')        % Validation-selected ridge transfer
-demo_transfer('CP',true)   % Add the optional pairwise correction
-test_kais
-~~~
+## Fit and predict
 
-## Your own data
+Each split contains a cell vector of numeric feature matrices. Match the row order across views and provide an aligned binary label matrix. Each view can have its own width, which must stay fixed across splits. Use `{X}` for one view.
 
-Use a cell array of aligned numeric matrices, one per view. Each row describes one example. Supply binary label matrices with one column per label. Keep training, validation and test rows separate. For a single view, use a one-element cell array.
-
-~~~matlab
-setup_mvmlpc
+```matlab
 opts = struct('format','TT');
-model = mvmlpc_train(Xtrain,Ytrain,Xval,Yval,opts);
-[scores,predictions] = mvmlpc_apply(model,Xtest);
-metrics = mlpc_metrics(Ytest,scores,predictions);
-~~~
+[m, history] = mvmlpc_train(Xtrain, Ytrain, Xval, Yval, opts);
+[scores, labels, parts] = mvmlpc_apply(m, Xtest);
+metrics = mlpc_metrics(Ytest, scores, labels);
+```
 
-For a frozen predictor, use the alternative below. It selects the transfer regularization and a support-preserving adjustment on validation data. The two switches control development-set refitting and an extra pairwise term. Both are disabled in this example. Omitting the last argument enables the pairwise term.
+The default estimates local coefficients by a weighted geometric median of training neighbors. The diagnostic output `parts` separates global and local scores. For all three formats with these defaults, call [mvmlpc_train_formats](src/mvmlpc_train_formats.m). See [mv_options](src/mv_options.m) for ranks, penalties and feature transforms.
 
-~~~matlab
-[p,history] = mvmlpc_train_path(Xtrain,Ytrain,Xval,Yval,opts,false,false);
-[scores,predictions] = mvmlpc_infer(p,Xtest);
-~~~
+## Optional ridge transfer
 
-## Implementation
+The [transfer extension](src/mvmlpc_train_path.m) predicts local coefficients from features. It uses leave-one-out ridge responses during training and selects the transfer strength and decision thresholds on validation rows. No test labels enter this process.
 
-- [src](src) contains model fitting, prediction and optional native kernels. The two methods share the calibration, penalty, proximal and evaluation functions in [the shared solver directory](../src). See [mv_options.m](src/mv_options.m) for the base model settings.
-- [tests](tests) contains numerical checks and regression tests. Run them with `test_kais`.
-- For optional acceleration, run `build_mvmlpc`, `build_mv_design`, `build_mv_infer`, `build_mv_sweep` and `build_mv_batch` in order, then rerun the tests.
+```matlab
+opts = struct('format','all');
+[p, h] = mvmlpc_train_path(Xtrain, Ytrain, Xval, Yval, opts, false, false);
+[scores, labels] = mvmlpc_infer(p.TT, Xtest);
+disp(h.TT.selection)
+```
 
-The demos here use synthetic data and illustrate the APIs. This independent implementation includes extensions beyond the published method.
+- `'all'` shares preprocessing across `p.TT`, `p.TR` and `p.CP`. Each model has its own factors and validation choices. For a single format, pass `'TT'`, `'TR'` or `'CP'` and use `mvmlpc_infer(p, Xtest)`.
+- The sixth argument controls refitting on the combined training and validation rows after freezing calibration. It defaults to `false`.
+- The seventh argument controls a cross-view pair correction. It defaults to `true` in the training function. The example turns both options off.
+
+The returned predictors are frozen. Use `mvmlpc_infer` for scores and labels. Separate component diagnostics require an uncompiled model.
+
+## Optional acceleration
+
+After `setup_mlpc`, run `build_mvmlpc`, `build_mv_design`, `build_mv_infer`, `build_mv_sweep` and `build_mv_batch` in order with a configured C++ compiler. Rerun `test_kais` to check the native kernels. The default portable code needs no compilation.
 
 ## Citation
 
-~~~bibtex
+[Both papers in BibTeX](../CITATIONS.bib)
+
+```bibtex
 @article{fei2025mvmlpc,
-  title={Multi-View Multi-Label Personalized Classification via Generalized Exclusive Sparse Tensor Factorization},
-  author={Fei, Luhuan and Lin, Weijia and Wang, Jiankun and Sun, Lu and Kudo, Mineichi and Kimura, Keigo},
-  journal={Knowledge and Information Systems},
-  volume={67}, number={9}, pages={8023--8057}, year={2025},
-  doi={10.1007/s10115-025-02449-8}
+  author  = {Fei, Luhuan and Lin, Weijia and Wang, Jiankun and Sun, Lu and Kudo, Mineichi and Kimura, Keigo},
+  title   = {Multi-view multi-label personalized classification via generalized exclusive sparse tensor factorization},
+  journal = {Knowledge and Information Systems},
+  volume  = {67},
+  number  = {9},
+  pages   = {8023--8057},
+  year    = {2025},
+  doi     = {10.1007/s10115-025-02449-8},
+  url     = {https://doi.org/10.1007/s10115-025-02449-8}
 }
-~~~
+```
