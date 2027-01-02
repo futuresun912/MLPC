@@ -25,6 +25,7 @@ assert(isempty(mv_weber(ones(3,2),eye(2),zeros(0,2),zeros(0,2))));
 check_error(@()mv_neighbors({ones(2,1)},{ones(3,2)},1));
 check_error(@()mv_weber(B,eye(2),[1 5],[1 1]));
 check_error(@()mv_weber(B,eye(2),[1 2],[-1 1]));
+check_streaming();
 if nargin>=2 && ~isempty(v10dir)
     old=path; restore=onCleanup(@()path(old)); %#ok<NASGU>
     addpath(v10dir,'-begin');
@@ -63,6 +64,40 @@ end
 fprintf('PASS transfer. Native search %d, native Weber %d, max error %.3g, changed stops %d.\n',...
     exist('mv_topk_mex','file')==3,exist('mv_weber_mex','file')==3,maxerr,differentSteps);
 if nargin>0 && ~isempty(outfile), benchmark(outfile); end
+end
+
+function check_streaming()
+% Zero and coincident rows, sparse inputs, and both signs across views.
+state=rng;guard=onCleanup(@()rng(state)); %#ok<NASGU>
+X={randn(49,5),sparse(randn(49,3)),randn(49,2)};
+Z={randn(27,5),sparse(randn(27,3)),randn(27,2)};
+for v=1:numel(X)
+    X{v}(4,:)=0;X{v}(5,:)=X{v}(3,:);
+    Z{v}(2,:)=0;Z{v}(3,:)=X{v}(3,:);
+end
+[i,w]=mv_neighbors(X,Z,5,false);
+for fuse=[false true]
+    [j,u]=mv_neighbors(X,Z,5,true,fuse);
+    assert(isequal(i,j) && max(abs(w(:)-u(:)))<1e-12);
+end
+B=randn(49,4);M=diag([0 0 2 1]);
+for k=[1 5]
+    weights=zeros(27,k);
+    if k==1,weights(1:2:end)=2.5;end
+    [p,s]=mv_weber(B,M,i(:,1:k),weights);
+    [q,t]=mv_weber(B,M,i(:,1:k),weights,false);
+    assert(isequal(p,q) && isequal(s,t));
+end
+for fmt={'TT','TR','CP'}
+    o=mv_options(struct('format',fmt{1},'warm',false));
+    if strcmp(fmt{1},'CP'),o.rank=5;else,o.rank=[3 2 4 1];end
+    [F,c]=mv_start(X,zeros(49,4),o,[]);
+    m=struct('X',{X},'F',{F},'shape',c,'opt',o,'gram',mv_gram(F,c));
+    [g,l,b]=mv_scores(m,Z,i,w);
+    assert(isequal(b,mv_weber(F{end}(1:end-1,:),m.gram,i,w)));
+    assert(isequal(g,mv_forward(Z,F,c,repmat(F{end}(end,:),27,1))));
+    assert(isequal(l,mv_forward(Z,F,c,b)));
+end
 end
 
 function check_error(f)

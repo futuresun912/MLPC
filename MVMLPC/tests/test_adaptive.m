@@ -1,6 +1,24 @@
 function test_adaptive()
 %TEST_ADAPTIVE Bounds, pooled margins, rank scaling and validation isolation.
 s=rng;guard=onCleanup(@()rng(s)); %#ok<NASGU>
+% Verify every threshold against explicit decisions on tied scores,
+% including a row with no positive label and a tie for its maximum.
+grid=[.01 .1 .25 .75 2];
+scores=[-.5 -.5 -.8; .01 .1 .25; .75 .75 2; 0 0 0; 5 -1 -2];
+truth=double(scores>=.1);truth(1,1)=1;
+for force=[false true]
+    for dims={[5 3],[1 3],[5 1],[1 1]}
+        S=scores(1:dims{1}(1),1:dims{1}(2));V=truth(1:size(S,1),1:size(S,2));
+        [N,T,P,U]=mv_grid_counts(S,V,grid,force);
+        [ncol,tcol,pcol,ucol]=mv_grid_counts(S,V,grid(:),force);
+        assert(isequal({N,T,P,U},{ncol,tcol,pcol,ucol}));
+        for j=1:numel(grid)
+            H=mv_decide(S,struct('threshold',grid(j),'atleastone',force));
+            assert(isequal(N(:,j),sum(H,2)) && isequal(T(:,j),sum(H.*V,2)));
+            assert(isequal(P(:,j),sum(H,1)') && isequal(U(:,j),sum(H.*V,1)'));
+        end
+    end
+end
 rng(73,'twister');
 m.opt=mv_options(struct('adaptive',true,'gains',[0 16],'tailCoverage',.5));
 Y=double(rand(48,5)>.67);V=double(rand(19,5)>.65);

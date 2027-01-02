@@ -39,6 +39,16 @@ p=mvmlpc_compile(m);assert(~p.fused);check(m,p,Q);
 o.transfer='weber';
 m=mvmlpc_train(ix(1:48),Y(1:48,:),ix(49:64),Y(49:64,:),o);
 reject(@()mvmlpc_compile(m),'MV:compile');
+% A compiled linear model can look like a packed one but carries an
+% additional pair term. Every prediction entry point must preserve it.
+opts=struct('mode','linear','maxIter',2,'gains',[1 1]);
+pair=mvmlpc_train_path(ix(1:48),Y(1:48,:),ix(49:64),Y(49:64,:),opts);
+assert(isfield(pair,'pairTerm'));
+check_compiled(pair,Q);
+reject(@()diagnostics(pair,Q),'MV:compiled');
+reject(@()mvmlpc_compile(pair),'MV:compiled');
+reject(@()mvmlpc_pack(pair),'MV:compiled');
+reject(@()mvmlpc_prune(pair,Q,Y(65:80,:)),'MV:prune');
 if exist('mv_lift_mex','file')==3
     B=[0;1;3;1e4];R=[1;2];K=mv_lift_mex(B,R.^2,2*B*R');
     D=(B-R').^2;
@@ -50,6 +60,7 @@ fprintf('PASS frozen ridge and global models, one-exp MEX %d.\n',exist('mv_lift_
 end
 
 function check(m,p,Q)
+check_compiled(p,Q);
 [s,h]=mvmlpc_predict_fast(m,Q);
 for strict=[false true]
     [z,g]=mvmlpc_infer(p,Q,strict);
@@ -59,6 +70,21 @@ end
 p.rule=struct('threshold',s(1,:),'atleastone',false);
 [~,g]=mvmlpc_infer(p,Q,true);
 assert(all(g(1,:)));
+end
+
+function check_compiled(p,Q)
+[s,h]=mvmlpc_infer(p,Q);
+[a,b]=mvmlpc_apply(p,Q);
+assert(isequal(s,a) && isequal(h,b) && isequal(s,mvmlpc_apply(p,Q)));
+for fast=[false true]
+    [s,h]=mvmlpc_infer(p,Q,~fast);
+    [a,b]=mvmlpc_predict_fast(p,Q,fast);
+    assert(isequal(s,a) && isequal(h,b) && isequal(s,mvmlpc_predict_fast(p,Q,fast)));
+end
+end
+
+function detail=diagnostics(p,Q)
+[~,~,detail]=mvmlpc_apply(p,Q);
 end
 
 function reject(f,id)
